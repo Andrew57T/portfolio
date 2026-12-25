@@ -21,7 +21,7 @@ export function NavBar() {
         <ul className="flex items-center text-sm text-muted sm:gap-2">
           {links.map((l) => (
             <li key={l.href} className={l.label === "Skills" ? "hidden sm:block" : undefined}>
-              <Link href={l.href} className="rounded-md px-1.5 py-1.5 whitespace-nowrap hover:text-ink sm:px-2">
+              <Link href={l.href} className="rounded-md px-1.5 py-1.5 whitespace-nowrap hover:bg-accent-soft hover:text-accent sm:px-2">
                 {l.label}
               </Link>
             </li>

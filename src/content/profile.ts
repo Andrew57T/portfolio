@@ -9,7 +9,7 @@ export const profile = {
   siteUrl: "https://andrew-tomajian.vercel.app",
   about: [
     "I'm in the B.Eng Software Engineering (Co-op) program at McGill, class of 2029, with a 3.97 GPA. Before that I did Pure and Applied Sciences at Marianopolis College.",
-    "My first real program was a Python calculator that row-reduces a matrix and prints every step. Since then I've fine-tuned a language model, written all the code for an autonomous robot and placed second at a hackathon. The projects below are in the order I built them, and each one taught me something the next one needed.",
+    "My first real program was a Python calculator that row-reduces a matrix and prints every step. Since then I've fine-tuned a language model, written all the code for an autonomous robot and placed second at McGill's largest engineering hackathon. The projects below are in the order I built them, and each one taught me something the next one needed.",
     "I speak English, French and Arabic. I'm looking for co-op and internship roles in software engineering.",
   ],
   education: [

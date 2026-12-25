@@ -8,13 +8,13 @@ export function Footer() {
           {profile.name} · {profile.location}
         </p>
         <p className="flex gap-4">
-          <a href={profile.github} className="hover:text-ink">
+          <a href={profile.github} className="text-accent hover:underline">
             GitHub
           </a>
-          <a href={profile.linkedin} className="hover:text-ink">
+          <a href={profile.linkedin} className="text-accent hover:underline">
             LinkedIn
           </a>
-          <a href={`mailto:${profile.email}`} className="hover:text-ink">
+          <a href={`mailto:${profile.email}`} className="text-accent hover:underline">
             Email
           </a>
         </p>

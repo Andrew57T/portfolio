@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getProject, projects } from "@/content/projects";
 import { Chip } from "@/components/Section";
 import { RobotSimEmbed } from "@/components/RobotSimEmbed";
+import { btnSecondary, infoCard, linkCard, statTile, textLink } from "@/components/ui";
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -26,7 +27,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
 
   return (
     <article className="mx-auto max-w-3xl px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
-      <Link href="/#journey" className="text-sm text-muted hover:text-ink">
+      <Link href="/#journey" className={`${textLink} text-sm`}>
         <span aria-hidden="true">←</span> All projects
       </Link>
 
@@ -45,13 +46,13 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
 
         <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
           {p.repoUrl && (
-            <a href={p.repoUrl} className="rounded-lg border border-line bg-surface px-4 py-2 font-medium hover:border-ink">
-              Code on GitHub
+            <a href={p.repoUrl} className={btnSecondary}>
+              Code on GitHub <span aria-hidden="true">↗</span>
             </a>
           )}
           {p.demoUrl && (
-            <a href={p.demoUrl} className="rounded-lg border border-line bg-surface px-4 py-2 font-medium hover:border-ink">
-              Live demo
+            <a href={p.demoUrl} className={btnSecondary}>
+              Live demo <span aria-hidden="true">↗</span>
             </a>
           )}
           {(p.repoNote || p.demoNote) && (
@@ -60,14 +61,16 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         </div>
       </header>
 
-      <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {p.metrics.map((m) => (
-          <div key={m.label} className="rounded-xl border border-line bg-surface px-4 py-3">
-            <dt className="text-xs text-muted">{m.label}</dt>
-            <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{m.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {p.metrics.length > 0 && (
+        <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {p.metrics.map((m) => (
+            <div key={m.label} className={`${statTile} flex flex-col-reverse px-4 py-3`}>
+              <dt className="mt-0.5 text-xs text-muted">{m.label}</dt>
+              <dd className="text-2xl font-semibold tabular-nums">{m.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       <section className="mt-12 space-y-4 text-pretty" aria-label="The story">
         {p.story.map((para) => (
@@ -100,7 +103,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         <ul className="mt-4 space-y-2.5">
           {p.highlights.map((h) => (
             <li key={h} className="flex gap-3">
-              <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-ink/40" aria-hidden="true" />
               <span className="text-pretty">{h}</span>
             </li>
           ))}
@@ -144,8 +147,8 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         </section>
       )}
 
-      <section className="mt-12 rounded-xl border border-line bg-surface p-5" aria-labelledby="unlocked">
-        <h2 id="unlocked" className="text-xs font-semibold tracking-wide text-accent uppercase">
+      <section className={`${infoCard} mt-12 p-5`} aria-labelledby="unlocked">
+        <h2 id="unlocked" className="text-xs font-semibold tracking-wide text-muted uppercase">
           What this unlocked
         </h2>
         <p className="mt-2 text-pretty">{p.unlocked}</p>
@@ -158,20 +161,17 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
 
       <nav aria-label="More projects" className="mt-14 grid gap-3 border-t border-line pt-8 sm:grid-cols-2">
         {prev ? (
-          <Link href={`/projects/${prev.slug}`} className="rounded-xl border border-line p-4 hover:border-accent">
+          <Link href={`/projects/${prev.slug}`} className={linkCard}>
             <span className="block text-xs text-muted">← Step {prev.step}</span>
-            <span className="mt-1 block font-medium">{prev.title}</span>
+            <span className="mt-1 block font-medium text-accent">{prev.title}</span>
           </Link>
         ) : (
           <span />
         )}
         {next && (
-          <Link
-            href={`/projects/${next.slug}`}
-            className="rounded-xl border border-line p-4 text-right hover:border-accent"
-          >
+          <Link href={`/projects/${next.slug}`} className={`${linkCard} text-right`}>
             <span className="block text-xs text-muted">Step {next.step} →</span>
-            <span className="mt-1 block font-medium">{next.title}</span>
+            <span className="mt-1 block font-medium text-accent">{next.title}</span>
           </Link>
         )}
       </nav>

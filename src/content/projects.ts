@@ -51,10 +51,7 @@ export const projects: Project[] = [
       "Floating-point tolerance (ε = 1e-10) to clean up rounding noise",
       "Times the computation",
     ],
-    metrics: [
-      { value: "3", label: "versions in the repo" },
-      { value: "1e-10", label: "zero tolerance" },
-    ],
+    metrics: [],
     unlocked:
       "Turning a method I knew on paper into code that has to handle every case, including the ones I never hit by hand.",
     skillsGained: ["Python", "Algorithms", "Numerical methods", "Git"],
@@ -108,7 +105,7 @@ export const projects: Project[] = [
       "A Raspberry Pi robot that maps an unknown street on its own, then drives it again to collect “snow” and drop it off, without touching the walls.",
     story: [
       "The course project: a 9 × 5 grid of 30.48 cm tiles with a one-tile-wide street walled in by boxes. The robot gets four points, the street entrance and the drop-off, and nothing else. In Phase 1 it has two minutes to find the street, map it and get back to the origin, and it may touch the walls. In Phase 2 it has two minutes to drive the street with a plow, collect pom-pom snow, drop it in a bucket at the edge of the board and come home, and this time it may not touch anything.",
-      "I led the software and wrote the robot's whole Python codebase: about 2,270 lines across six modules for odometry, navigation, mapping, route planning and snow handling, running on a Raspberry Pi with a BrickPi controlling 4 motors and 4 sensors.",
+      "I led the software and wrote the robot's whole Python codebase: six modules for odometry, navigation, mapping, route planning and snow handling, running on a Raspberry Pi with a BrickPi controlling 4 motors and 4 sensors.",
       "In the final demo the robot mapped the street correctly and finished Phase 1 within the limit. Phase 2 worked from start to finish but took about 2 minutes 10 seconds, 10 seconds over. The next thing I'd change is the driving and turning speed in Phase 2.",
     ],
     highlights: [
@@ -120,7 +117,6 @@ export const projects: Project[] = [
     metrics: [
       { value: "100%", label: "map accuracy" },
       { value: "1 cm", label: "return error" },
-      { value: "~2,270", label: "lines of Python" },
     ],
     unlocked:
       "Writing code that has to survive the physical world: noisy sensors, wheel slip, threads sharing state, and a deadline measured in seconds.",
@@ -184,10 +180,10 @@ export const projects: Project[] = [
     step: 4,
     title: "AP Automation Web App",
     period: "Nov 2026",
-    context: "CodeJam 16 hackathon, Brim challenge",
+    context: "CodeJam 16, McGill's largest engineering hackathon (Brim challenge)",
     role: "Database and audit trail",
     team: "Team of 4",
-    award: "2nd place, FinTech",
+    award: "2nd place (FinTech), McGill's largest engineering hackathon",
     summary:
       "A full-stack accounts payable app that takes a supplier invoice from an email inbox to a simulated EFT payment, with AI extraction, automatic checks, approvals and a complete audit trail.",
     story: [
@@ -202,9 +198,8 @@ export const projects: Project[] = [
       "PostgreSQL schema and audit trail linking every payment to its invoice and approvals",
     ],
     metrics: [
-      { value: "2nd", label: "place, FinTech" },
-      { value: "6", label: "user roles" },
-      { value: "4", label: "people, one weekend" },
+      { value: "2nd", label: "place at McGill's largest engineering hackathon" },
+      { value: "4", label: "person team" },
     ],
     unlocked:
       "Building a product with a team under a hard deadline, where the database had to be right before anything else could be.",

@@ -26,10 +26,10 @@ export function SkillGrid() {
                   {p ? (
                     <Link
                       href={`/projects/${p.slug}`}
-                      className="shrink-0 font-mono text-xs text-muted hover:text-accent"
+                      className="shrink-0 rounded-md border border-accent/40 px-2 py-0.5 font-mono text-xs text-accent transition-colors hover:border-accent hover:bg-accent-soft"
                       title={`First used in ${p.title}`}
                     >
-                      step {p.step}
+                      step {p.step} →
                     </Link>
                   ) : (
                     <span className="shrink-0 text-right text-xs text-muted">{otherSources[skill] ?? ""}</span>

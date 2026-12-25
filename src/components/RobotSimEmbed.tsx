@@ -37,7 +37,7 @@ export function RobotSimEmbed() {
         style={{ height }}
         className="block w-full border-0"
       />
-      <a href={SRC} target="_blank" rel="noopener" className="mt-2 inline-block text-sm text-accent hover:underline">
+      <a href={SRC} target="_blank" rel="noopener" className="mt-3 inline-block text-sm font-medium text-accent underline decoration-accent/40 underline-offset-4 hover:decoration-accent">
         Open the replay full screen <span aria-hidden="true">↗</span>
       </a>
     </div>

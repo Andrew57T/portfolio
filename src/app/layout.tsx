@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 const description =
-  "Software Engineering student at McGill. Projects from a matrix calculator to a fine-tuned language model, an autonomous robot and a hackathon-winning fintech app.";
+  "Software Engineering student at McGill. Projects from a matrix calculator to a fine-tuned language model, an autonomous robot and a fintech app that placed second at McGill's largest engineering hackathon.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(profile.siteUrl),

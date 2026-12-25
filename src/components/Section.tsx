@@ -29,15 +29,12 @@ export function Section({
   );
 }
 
-export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "accent" | "warm" }) {
+/** A static label (never clickable, so never blue). */
+export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "strong" | "warm" }) {
   const tones = {
-    plain: "border-line text-muted",
-    accent: "border-transparent bg-accent-soft text-accent",
-    warm: "border-transparent bg-warm-soft text-warm",
+    plain: "bg-ink/[0.06] text-muted",
+    strong: "bg-ink/[0.08] text-ink",
+    warm: "bg-warm-soft text-warm",
   };
-  return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>
-      {children}
-    </span>
-  );
+  return <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }

@@ -78,9 +78,29 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         ))}
       </section>
 
-      {p.images && (
+      {p.images?.some((img) => img.wide) && (
+        <div className="relative left-1/2 mt-10 w-screen max-w-5xl -translate-x-1/2 space-y-6 px-5 sm:px-8">
+          {p.images
+            .filter((img) => img.wide)
+            .map((img) => (
+              <figure key={img.src}>
+                <Image
+                  src={img.src}
+                  alt={img.alt}
+                  width={img.width}
+                  height={img.height}
+                  sizes="(min-width: 1024px) 60rem, 100vw"
+                  className="w-full rounded-xl border border-line shadow-lg shadow-ink/10"
+                />
+                <figcaption className="mx-auto mt-3 max-w-3xl text-sm text-muted">{img.caption}</figcaption>
+              </figure>
+            ))}
+        </div>
+      )}
+
+      {p.images?.some((img) => !img.wide) && (
         <div className="mt-10 grid gap-4 sm:grid-cols-2">
-          {p.images.map((img) => (
+          {p.images.filter((img) => !img.wide).map((img) => (
             <figure key={img.src}>
               <Image
                 src={img.src}

@@ -1,5 +1,13 @@
 export type Metric = { value: string; label: string };
-export type ProjectImage = { src: string; alt: string; caption: string; width: number; height: number };
+export type ProjectImage = {
+  src: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
+  /** Screenshots: shown wider than the text column, one per row. */
+  wide?: boolean;
+};
 export type DeepDive = { heading: string; body: string[] };
 
 export type Project = {
@@ -217,6 +225,17 @@ export const projects: Project[] = [
     stack: ["Next.js", "TypeScript", "PostgreSQL", "PGlite", "Docker", "Claude API", "Gmail API"],
     repoUrl: "https://github.com/Andrew57T/CodeJam_16",
     repoNote: "Fork of the team repository",
+    images: [
+      {
+        src: "/projects/ap/audit-trail.jpg",
+        alt: "The app's audit trail for one invoice: a timeline of who requested, approved and scheduled it, then a grid of control checks marked Pass",
+        caption:
+          "The audit trail for one invoice in the demo data: who did each step, and the separation-of-duties checks, recomputed from the stored records every time the page opens.",
+        width: 2000,
+        height: 1396,
+        wide: true,
+      },
+    ],
   },
 ];
 

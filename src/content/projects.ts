@@ -189,20 +189,20 @@ export const projects: Project[] = [
     title: "AP Automation Web App",
     period: "Nov 2026",
     context: "CodeJam 16, McGill's largest engineering hackathon (Brim challenge)",
-    role: "Database and audit trail",
+    role: "Validation, database and audit trail",
     team: "Team of 4",
     award: "2nd place (FinTech), McGill's largest engineering hackathon",
     summary:
       "A full-stack accounts payable app that takes a supplier invoice from an email inbox to a simulated EFT payment, with AI extraction, automatic checks, approvals and a complete audit trail.",
     story: [
       "Brim's challenge was to automate accounts payable for a small business. In our app an invoice for the fictional company Harborline Logistics goes inbox → read → code → check → approve → pay → audit trail, with one screen per job and six user roles. All data is synthetic and payments are simulated.",
-      "Invoices arrive through Gmail or upload, and Claude reads the PDFs and scans. The app then checks each one against vendor, contract and purchase-order data and flags duplicates, wrong Canadian sales tax (GST/HST/PST/QST), arithmetic errors and changed bank details before anyone can approve it.",
-      "I designed the audit trail and built the PostgreSQL database behind everything: every action is logged, and every payment links back to its invoice, approval chain and accounting codes. The app connects as a restricted database role. It runs as an in-memory demo with no setup, or fully in Docker.",
+      "Invoices arrive through Gmail or upload, and Claude reads the PDFs and scans. The app also catches duplicate bills and changed bank details, and nothing can be approved until its flags are resolved.",
+      "My parts were the validation checks, the audit trail and the PostgreSQL database. The checks compare each invoice with the vendor, contract and purchase-order data, check the Canadian sales tax (GST/HST/PST/QST) against the province of delivery, and redo the arithmetic. Every discrepancy becomes a flag that shows its numbers. The audit trail logs every action, and every payment links back to its invoice, approval chain and accounting codes. The app connects as a restricted database role, and it runs as an in-memory demo with no setup or fully in Docker.",
     ],
     highlights: [
       "End-to-end flow from email intake to simulated EFT payment",
       "AI extraction of invoice data from PDFs and scans",
-      "Validation against vendor, contract and PO data, including Canadian sales tax rules",
+      "Validation checks against vendor, contract and PO data, with sales tax checked by province of delivery",
       "PostgreSQL schema and audit trail linking every payment to its invoice and approvals",
     ],
     metrics: [

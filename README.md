@@ -35,4 +35,8 @@ By default it reads `../211 final project code - v26/simulation/web`; pass anoth
 - `public/Andrew_Tomajian_CV.pdf`: the downloadable CV (replace it to update)
 - `public/projects/robot/`: photos from the ECSE 211 lab report
 - `src/app/opengraph-image.tsx`: the link-preview image
-- `profile.siteUrl`: set this to the real URL once the site is deployed
+- `profile.siteUrl`: the live address (used for link previews); update it if you add a custom domain
+
+## Deploying
+
+The repo is connected to the Vercel project `andrew-0f50/portfolio`: every push to `main` deploys to production, and other branches get preview links.

@@ -27,7 +27,8 @@ export type Project = {
   demoNote?: string;
   images?: ProjectImage[];
   deepDive?: DeepDive[];
-  showStreetMap?: boolean;
+  /** Embeds the simulator replay (public/robot-sim, built by scripts/sync-robot-sim.mjs). */
+  simulator?: { title: string; body: string[] };
 };
 
 export const projects: Project[] = [
@@ -142,7 +143,13 @@ export const projects: Project[] = [
         height: 988,
       },
     ],
-    showStreetMap: true,
+    simulator: {
+      title: "Watch the code run",
+      body: [
+        "Before hardware tests, I checked the code in an offline simulator. It imports the robot's six Python files unchanged and replaces only the motors, sensors and clock, so every decision in the replay below is the real code's: where the street turns, where it ends, which route Dijkstra picks and how each plow turn is driven.",
+        "Pick a test street and press play, or scrub through the run. Phase 1 (blue) maps the street; Phase 2 (green) plows it and drops the snow off. Times are estimates from the speeds in the code, and the robot's outline is approximate.",
+      ],
+    },
     deepDive: [
       {
         heading: "Knowing where it is",

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Snow robot simulation replay</title>
+<style>
+/* Layout: lab-bench page. The animated board is the hero; reference sections follow in a two-column grid. */
+:root {
+  color-scheme: light;
+  --bg: #f3f6f9; --surface: #ffffff; --ink: #14202c; --muted: #566676; --line: #d5dde5;
+  --accent: #2552c9; --accent-soft: #e3eafb; --p2: #0d8a74; --p2-soft: #dcf2ec;
+  --warn: #b86e00; --warn-soft: #fbefd9; --crit: #c23a2e; --crit-soft: #fbe3e0;
+  --tile: #ead6b0; --tape: #1d1a16; --box: #8b6a42; --box-hi: #a8865a; --wall: #3b4a59;
+  --robot: #27323e; --robot-hi: #f2b233; --snow: #ffffff; --snow-edge: #9fb3c6; --drop: #cfe0f2; --sq: #19b38a;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e141a; --surface: #161f28; --ink: #e2e9f0; --muted: #93a3b3; --line: #2a3644;
+  --accent: #7da2ff; --accent-soft: #1c2a4a; --p2: #3fc9ad; --p2-soft: #12322c;
+  --warn: #f0a83a; --warn-soft: #3a2a10; --crit: #ff7b6e; --crit-soft: #3d1a17;
+  --tile: #6b5a3c; --tape: #17120b; --box: #3a2a18; --box-hi: #57412a; --wall: #9fb0c2;
+  --robot: #d9e1ea; --robot-hi: #f2b233; --snow: #ffffff; --snow-edge: #5d7184; --drop: #1f3348; --sq: #3fe0b4;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e141a; --surface: #161f28; --ink: #e2e9f0; --muted: #93a3b3; --line: #2a3644;
+  --accent: #7da2ff; --accent-soft: #1c2a4a; --p2: #3fc9ad; --p2-soft: #12322c;
+  --warn: #f0a83a; --warn-soft: #3a2a10; --crit: #ff7b6e; --crit-soft: #3d1a17;
+  --tile: #6b5a3c; --tape: #17120b; --box: #3a2a18; --box-hi: #57412a; --wall: #9fb0c2;
+  --robot: #d9e1ea; --robot-hi: #f2b233; --snow: #ffffff; --snow-edge: #5d7184; --drop: #1f3348; --sq: #3fe0b4;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 22px; font-weight: 800; }
+h3 { font-size: 15px; font-weight: 600; font-family: var(--font-body); }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 10px; }
+header .lead { color: var(--muted); font-size: 17px; }
+
+/* ---------- simulator ---------- */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls select { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; max-width: 100%; flex: 1 1 260px; min-height: 44px; }
+button { font: inherit; font-weight: 500; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 8px 12px; min-height: 44px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); min-width: 84px; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.speed { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.speed button { border: 0; border-radius: 0; padding: 8px 10px; font-family: var(--font-mono); font-size: 13px; min-width: 40px; }
+.speed button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.scrub { display: flex; gap: 10px; align-items: center; }
+.scrub input { flex: 1; min-width: 0; accent-color: var(--accent); min-height: 32px; }
+.scrub span { font-family: var(--font-mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.board-box { min-width: 0; }
+canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
+.panel { display: grid; gap: 12px; min-width: 0; }
+.pill { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); justify-self: start; }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill[data-phase="2"] { background: var(--p2-soft); color: var(--p2); }
+.pill[data-phase="0"] { background: var(--warn-soft); color: var(--warn); }
+.pill[data-phase="3"] { background: var(--bg); color: var(--muted); }
+.readouts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; margin: 0; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.hot { color: var(--warn); } .cold { color: var(--muted); } .bad { color: var(--crit); font-weight: 600; }
+.timebar { display: grid; gap: 6px; }
+.timebar .row { display: grid; grid-template-columns: 58px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; }
+.timebar .track { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+.timebar .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); }
+.timebar .row.p2 .fill { background: var(--p2); }
+.timebar .fill.over { background: var(--crit); }
+.timebar .num { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.small { font-size: 13px; color: var(--muted); }
+.log { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; height: 230px; overflow-y: auto; overflow-x: hidden; }
+.log div { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.log .key { color: var(--ink); font-weight: 600; }
+.log .end { color: var(--p2); font-weight: 600; }
+.log .warn { color: var(--warn); font-weight: 600; }
+.results { display: flex; flex-wrap: wrap; gap: 8px; }
+.chk { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.chk.pass { color: var(--p2); border-color: var(--p2); }
+.chk.note { color: var(--warn); border-color: var(--warn); }
+.chk.fail { color: var(--crit); border-color: var(--crit); background: var(--crit-soft); font-weight: 600; }
+.source { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* ---------- reference ---------- */
+.ref { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }
+@media (max-width: 820px) { .ref { grid-template-columns: minmax(0, 1fr); } }
+.ref section { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.ref .wide { grid-column: 1 / -1; }
+ol, ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+li { max-width: 70ch; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+pre { margin: 0; font-family: var(--font-mono); font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+.callout { border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.callout strong { color: var(--warn); }
+.callout.crit { border-color: var(--crit); background: var(--crit-soft); }
+.callout.crit strong { color: var(--crit); }
+.danger { color: var(--crit); font-weight: 600; }
+kbd { font-family: var(--font-mono); font-size: 12.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); }
+@media (max-width: 600px) { table { font-size: 13px; } th, td { padding: 7px 9px; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --ink: #16191d; --muted: #5b6470; --line: #e3e1db;
+  --accent: #1f5fd6; --accent-soft: #e6eefc;
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #101215; --surface: #171a1f; --ink: #e8eaed; --muted: #9aa3ae; --line: #2a2f37;
+  --accent: #7aa7ff; --accent-soft: #1a2640;
+} }
+html, body { background: transparent; padding: 0; }
+body { margin: 0; }
+.sim { margin: 0; }
+</style>
+</head>
+<body>
+<section class="sim" aria-label="Animated simulation">
+    <div class="controls">
+      <label class="small" for="scenario">Test street</label>
+      <select id="scenario"></select>
+      <button id="play" class="primary" type="button">Pause</button>
+      <button id="step" type="button" title="Advance one action">Step</button>
+      <button id="restart" type="button">Restart</button>
+      <div class="speed" role="group" aria-label="Playback speed">
+        <button type="button" data-speed="1" aria-pressed="false">1×</button>
+        <button type="button" data-speed="2" aria-pressed="false">2×</button>
+        <button type="button" data-speed="4" aria-pressed="true">4×</button>
+        <button type="button" data-speed="8" aria-pressed="false">8×</button>
+        <button type="button" data-speed="16" aria-pressed="false">16×</button>
+      </div>
+    </div>
+    <div class="scrub">
+      <input id="scrub" type="range" min="0" max="100" value="0" aria-label="Jump to a point in the run">
+      <span id="scrubLabel">0 / 0</span>
+    </div>
+    <div class="stage">
+      <div class="board-box">
+        <canvas id="board" aria-label="Board with the robot, street boxes and snow"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--box)"></i>Street box</span>
+          <span><i style="background:var(--accent)"></i>Phase 1 path</span>
+          <span><i style="background:var(--p2)"></i>Phase 2 path</span>
+          <span><i style="background:var(--sq)"></i>Squared up on a gridline</span>
+          <span><i style="background:var(--warn)"></i>Left ultrasonic sees a box</span>
+          <span><i style="background:var(--muted)"></i>Left side open</span>
+          <span><i style="background:var(--crit)"></i>Bumper pressed / contact</span>
+        </div>
+      </div>
+      <div class="panel">
+        <span class="pill" id="phase" data-phase="1">Phase 1 · Mapping</span>
+        <dl class="readouts">
+          <dt>Position</dt><dd id="rPos">(0.00, 0.00)</dd>
+          <dt>Heading</dt><dd id="rHead">0°</dd>
+          <dt>Touch</dt><dd id="rTouch">–</dd>
+          <dt>Left ultrasonic</dt><dd id="rUs">–</dd>
+          <dt>Conveyor</dt><dd id="rConv">off</dd>
+          <dt>Snow</dt><dd id="rSnow">–</dd>
+          <dt>Contacts</dt><dd id="rHits">none</dd>
+        </dl>
+        <div class="timebar" aria-label="Estimated robot time per phase">
+          <div class="row"><span>Phase 1</span><div class="track"><div class="fill" id="t1bar"></div></div><span class="num" id="t1">0 s</span></div>
+          <div class="row p2"><span>Phase 2</span><div class="track"><div class="fill" id="t2bar"></div></div><span class="num" id="t2">0 s</span></div>
+          <span class="small" id="speedNote">Simulated robot clock. Full bar = the 120 s limit.</span>
+        </div>
+        <div class="log" id="log" aria-live="off"><div>Loading the recorded runs…</div></div>
+        <div class="results" id="results"></div>
+      </div>
+    </div>
+  </section>
+<script type="application/json" id="traces">{"tile_cm":30.48,"body":{"front":5,"rear":15,"width":21},"plow":{"front":9,"width":21},"touch_cm":5,"us_left_cm":7.5,"us_forward_cm":0,"left_open_cm":20,"wheel_half_cm":9.25,"ball_behind_cm":9.5,"sensor_behind_cm":5,"sensor_spacing_cm":19.5,"speeds":{"drive_dps":400,"turn_dps":120,"arc_dps":240,"plow_arc_dps":200,"map_dps":400,"map_slow_dps":180},"scenarios":[{"name":"Figure 1 sample map (right turn)","s1":[1,3],"s2":[1,2],"d1":[1,-1],"d2":[2,-1],"boxes":[[1,1],[1,3],[2,1],[2,3],[3,1],[3,3],[4,0],[4,1],[4,3],[5,3],[6,0],[6,1],[6,2],[6,3]],"street":{"path":[[1,2.5],[5.5,2.5],[5.5,0]],"exit":[5.5,-0.5],"staging":[0.5,2.5],"entry_heading":90,"length_tiles":7},"expect":{"path":[[1,2.5],[5.5,2.5],[5.5,0]],"exit":[5.5,-0.5]},"checks":[{"name":"Street map is correct (turn points and end)","ok":true},{"name":"Exit tile is correct","ok":true},{"name":"Phase 1: wheels stay on the board","ok":true},{"name":"Back at the origin after Phase 1","ok":true},{"name":"Phase 2: never touches a box","ok":true},{"name":"Phase 2: dumped at the drop-off","ok":true},{"name":"Back at the origin after Phase 2","ok":true}],"times":{"1":79.4,"2":91.4},"events":[{"t":"phase","n":1,"T":0},{"t":"msg","text":"########## PHASE 1: MAPPING ##########","T":0},{"t":"msg","text":"Entrance (1.0, 2.5) heading 90 deg, staging point (0.5, 2.5)","T":0},{"t":"msg","text":"SAFEST -> (0.5, 2.5) via tile centres [(0.5, 0.5), (0.5, 2.5)]","T":0},{"t":"msg","text":"Safe Y leg: y -> 15.24 cm","T":0},{"t":"move","pts":[[0,0,0],[0,0.5,0]],"s":1.88,"leg":"route to (0.5, 2.5)","T":1.88},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":1.88},{"t":"msg","text":"Turning 90.0 deg (shortest angular turn)","T":1.88},{"t":"turn","pts":[[0,0.5,0],[0,0.5,90]],"s":3.42,"leg":"route to (0.5, 2.5)","deg":90,"T":5.29},{"t":"move","pts":[[0,0.5,90],[0.5,0.5,90]],"s":1.88,"leg":"route to (0.5, 2.5)","T":7.17},{"t":"msg","text":"Safe Y leg: y -> 60.96 cm","T":7.17},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":7.17},{"t":"turn","pts":[[0.5,0.5,90],[0.5,0.5,0]],"s":3.42,"leg":"route to (0.5, 2.5)","deg":-90,"T":10.59},{"t":"move","pts":[[0.5,0.5,0],[0.5,2,0]],"s":4.03,"leg":"route to (0.5, 2.5)","T":14.61},{"t":"square","at":[0.5,2,0],"T":14.61},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":14.61},{"t":"msg","text":"ARC RIGHT -> heading 90","T":14.61},{"t":"arc","pts":[[0.5,2,0],[0.5007,2.0262,3],[0.5027,2.0523,6],[0.5062,2.0782,9],[0.5109,2.104,12],[0.517,2.1294,15],[0.5245,2.1545,18],[0.5332,2.1792,21],[0.5432,2.2034,24],[0.5545,2.227,27],[0.567,2.25,30],[0.5807,2.2723,33],[0.5955,2.2939,36],[0.6114,2.3147,39],[0.6284,2.3346,42],[0.6464,2.3536,45],[0.6654,2.3716,48],[0.6853,2.3886,51],[0.7061,2.4045,54],[0.7277,2.4193,57],[0.75,2.433,60],[0.773,2.4455,63],[0.7966,2.4568,66],[0.8208,2.4668,69],[0.8455,2.4755,72],[0.8706,2.483,75],[0.896,2.4891,78],[0.9218,2.4938,81],[0.9477,2.4973,84],[0.9738,2.4993,87],[1,2.5,90]],"s":4.49,"leg":"route to (0.5, 2.5)","r":0.5,"dir":1,"T":19.1},{"t":"square","at":[1,2.5,90],"T":19.1},{"t":"msg","text":"  SQUARE: squared on gridline 1","T":19.1},{"t":"msg","text":"Leg 0: from (1.0, 2.5) heading 90","T":19.1},{"t":"move","pts":[[1,2.5,90],[2.1565,2.5,90]],"s":4.11,"leg":"street","walk":true,"T":23.22},{"t":"square","at":[2.1565,2.5,90],"T":24.02},{"t":"move","pts":[[2.1565,2.5,90],[3.1572,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":27.47},{"t":"square","at":[3.1572,2.5,90],"T":28.27},{"t":"move","pts":[[3.1572,2.5,90],[4.1578,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":31.72},{"t":"square","at":[4.1578,2.5,90],"T":32.52},{"t":"move","pts":[[4.1578,2.5,90],[5.1585,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":35.98},{"t":"square","at":[5.1585,2.5,90],"T":36.78},{"t":"move","pts":[[5.1585,2.5,90],[5.8392,2.5,90]],"s":2.43,"leg":"street","walk":true,"T":39.21},{"t":"touch","at":[5.8392,2.5,90],"T":39.21},{"t":"us","at":[5.8392,2.5,90],"d":7.8,"open":false,"T":39.42},{"t":"msg","text":"  TOUCH: box at gridline 6 | left: 7.8 cm -> box","T":39.42},{"t":"msg","text":"TURN RIGHT (left closed) at (5.5, 2.5) -> heading 180","T":39.42},{"t":"move","pts":[[5.8392,2.5,90],[5,2.5,90]],"s":5.41,"leg":"street","T":44.83},{"t":"square","at":[5,2.5,90],"T":44.83},{"t":"msg","text":"  SQUARE: squared on gridline 5","T":44.83},{"t":"msg","text":"ARC RIGHT -> heading 180","T":44.83},{"t":"arc","pts":[[5,2.5,90],[5.0262,2.4993,93],[5.0523,2.4973,96],[5.0782,2.4938,99],[5.104,2.4891,102],[5.1294,2.483,105],[5.1545,2.4755,108],[5.1792,2.4668,111],[5.2034,2.4568,114],[5.227,2.4455,117],[5.25,2.433,120],[5.2723,2.4193,123],[5.2939,2.4045,126],[5.3147,2.3886,129],[5.3346,2.3716,132],[5.3536,2.3536,135],[5.3716,2.3346,138],[5.3886,2.3147,141],[5.4045,2.2939,144],[5.4193,2.2723,147],[5.433,2.25,150],[5.4455,2.227,153],[5.4568,2.2034,156],[5.4668,2.1792,159],[5.4755,2.1545,162],[5.483,2.1294,165],[5.4891,2.104,168],[5.4938,2.0782,171],[5.4973,2.0523,174],[5.4993,2.0262,177],[5.5,2,180]],"s":4.49,"leg":"street","r":0.5,"dir":1,"T":49.33},{"t":"square","at":[5.5,2,180],"T":49.33},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":49.33},{"t":"msg","text":"Leg 1: from (5.5, 2.0) heading 180","T":49.33},{"t":"move","pts":[[5.5,2,180],[5.5,0.8435,180]],"s":4.11,"leg":"street","walk":true,"T":53.44},{"t":"square","at":[5.5,0.8435,180],"T":54.24},{"t":"msg","text":"  END RULE: outer ring reached with no touch (gridline 0 along the leg)","T":57.03},{"t":"move","pts":[[5.5,0.8435,180],[5.5,-0.0013,180]],"s":3.05,"leg":"street","walk":true,"T":57.28},{"t":"msg","text":"END OF STREET at (5.5, 0.0)","T":57.28},{"t":"move","pts":[[5.5,-0.0013,180],[5.5,0,180]],"s":0.61,"leg":"street","T":57.89},{"t":"square","at":[5.5,0,180],"T":57.89},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":57.89},{"t":"msg","text":"===== STREET MAP =====","T":57.89},{"t":"msg","text":"Entry heading: 90 deg   staging point: (0.5, 2.5)","T":57.89},{"t":"msg","text":"   0: (  1.0,   2.5)  entrance","T":57.89},{"t":"msg","text":"   1: (  5.5,   2.5)  turn","T":57.89},{"t":"msg","text":"   2: (  5.5,   0.0)  end","T":57.89},{"t":"msg","text":"  exit tile (Phase 2 drives here): (5.5, -0.5)","T":57.89},{"t":"msg","text":"Street length: 7.0 tiles","T":57.89},{"t":"msg","text":"Map saved to /Users/andrew/Desktop/Claude_code/portfolio/211 final project code - v26/simulation/street_map.json","T":57.89},{"t":"msg","text":"Street mapped at 57.9 s","T":57.89},{"t":"msg","text":"Returning to origin (safest path)","T":57.89},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(5.5, -0.5), (0.5, -0.5)]","T":57.89},{"t":"square","at":[5.5,0,180],"T":57.89},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":57.89},{"t":"msg","text":"ARC RIGHT -> heading 270","T":57.89},{"t":"arc","pts":[[5.5,0,180],[5.4993,-0.0262,183],[5.4973,-0.0523,186],[5.4938,-0.0782,189],[5.4891,-0.104,192],[5.483,-0.1294,195],[5.4755,-0.1545,198],[5.4668,-0.1792,201],[5.4568,-0.2034,204],[5.4455,-0.227,207],[5.433,-0.25,210],[5.4193,-0.2723,213],[5.4045,-0.2939,216],[5.3886,-0.3147,219],[5.3716,-0.3346,222],[5.3536,-0.3536,225],[5.3346,-0.3716,228],[5.3147,-0.3886,231],[5.2939,-0.4045,234],[5.2723,-0.4193,237],[5.25,-0.433,240],[5.227,-0.4455,243],[5.2034,-0.4568,246],[5.1792,-0.4668,249],[5.1545,-0.4755,252],[5.1294,-0.483,255],[5.104,-0.4891,258],[5.0782,-0.4938,261],[5.0523,-0.4973,264],[5.0262,-0.4993,267],[5,-0.5,270]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":62.39},{"t":"square","at":[5,-0.5,270],"T":62.39},{"t":"msg","text":"  SQUARE: squared on gridline 5","T":62.39},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":62.39},{"t":"move","pts":[[5,-0.5,270],[0.5,-0.5,270]],"s":12.48,"leg":"route to (0, 0)","T":74.86},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":74.86},{"t":"msg","text":"ARC RIGHT -> heading 0","T":74.86},{"t":"arc","pts":[[0.5,-0.5,270],[0.4738,-0.4993,273],[0.4477,-0.4973,276],[0.4218,-0.4938,279],[0.396,-0.4891,282],[0.3706,-0.483,285],[0.3455,-0.4755,288],[0.3208,-0.4668,291],[0.2966,-0.4568,294],[0.273,-0.4455,297],[0.25,-0.433,300],[0.2277,-0.4193,303],[0.2061,-0.4045,306],[0.1853,-0.3886,309],[0.1654,-0.3716,312],[0.1464,-0.3536,315],[0.1284,-0.3346,318],[0.1114,-0.3147,321],[0.0955,-0.2939,324],[0.0807,-0.2723,327],[0.067,-0.25,330],[0.0545,-0.227,333],[0.0432,-0.2034,336],[0.0332,-0.1792,339],[0.0245,-0.1545,342],[0.017,-0.1294,345],[0.0109,-0.104,348],[0.0062,-0.0782,351],[0.0027,-0.0523,354],[0.0007,-0.0262,357],[0,0,0]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":79.36},{"t":"square","at":[0,0,0],"T":79.36},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":79.36},{"t":"msg","text":"Home: (-0.0, -0.0) cm facing 0.0 deg","T":79.36},{"t":"msg","text":"Phase 1 time: 79.4 s  (OK)","T":79.36},{"t":"phase","n":0,"T":79.36},{"t":"phase","n":2,"T":0},{"t":"msg","text":"########## PHASE 2: SNOW REMOVAL ##########","T":0},{"t":"msg","text":"===== STREET MAP =====","T":0},{"t":"msg","text":"Entry heading: 90 deg   staging point: (0.5, 2.5)","T":0},{"t":"msg","text":"   0: (  1.0,   2.5)  entrance","T":0},{"t":"msg","text":"   1: (  5.5,   2.5)  turn","T":0},{"t":"msg","text":"   2: (  5.5,   0.0)  end","T":0},{"t":"msg","text":"  exit tile (Phase 2 drives here): (5.5, -0.5)","T":0},{"t":"msg","text":"Street length: 7.0 tiles","T":0},{"t":"conveyor","on":true,"T":0},{"t":"msg","text":"SAFEST -> (0.5, 2.5) via tile centres [(0.5, 0.5), (0.5, 2.5)]","T":0},{"t":"msg","text":"PLOW S-CURVE onto lane (0.5, 0.5) (radius 35 cm, 39 deg each way, 44 cm forward; room 80 cm)","T":0},{"t":"arc","pts":[[0,0,0],[0.0018,0.0643,3.21],[0.0072,0.1284,6.42],[0.0162,0.1921,9.63],[0.0287,0.2552,12.84],[0.0448,0.3176,16.05],[0.0643,0.3789,19.26],[0.0872,0.439,22.48],[0.1135,0.4977,25.69],[0.143,0.5549,28.9],[0.1756,0.6103,32.11],[0.2113,0.6639,35.32],[0.25,0.7153,38.53]],"s":4.28,"leg":"route to (0.5, 2.5)","r":1.1483,"dir":1,"T":4.28},{"t":"arc","pts":[[0.25,0.7153,38.53],[0.2887,0.7667,35.32],[0.3244,0.8203,32.11],[0.357,0.8757,28.9],[0.3865,0.9329,25.69],[0.4128,0.9916,22.48],[0.4357,1.0517,19.26],[0.4552,1.113,16.05],[0.4713,1.1753,12.84],[0.4838,1.2384,9.63],[0.4928,1.3022,6.42],[0.4982,1.3663,3.21],[0.5,1.4306,0]],"s":4.33,"leg":"route to (0.5, 2.5)","r":1.1483,"dir":-1,"T":8.61},{"t":"msg","text":"Safe Y leg: y -> 60.96 cm","T":8.61},{"t":"move","pts":[[0.5,1.4306,0],[0.5,2,0]],"s":1.52,"leg":"route to (0.5, 2.5)","T":10.13},{"t":"msg","text":"PLOW TURN RIGHT -> heading 90","T":10.13},{"t":"square","at":[0.5,2,0],"T":10.13},{"t":"msg","text":"  SQUARE: squared on gridline 2.0","T":10.13},{"t":"move","pts":[[0.5,2,0],[0.5,1.836,0]],"s":1.48,"leg":"route to (0.5, 2.5)","T":11.61},{"t":"arc","pts":[[0.5,1.836,0],[0.501,1.8717,3.12],[0.5039,1.9074,6.25],[0.5088,1.9428,9.38],[0.5156,1.978,12.5],[0.5242,2.0127,15.62],[0.5348,2.0469,18.75],[0.5472,2.0804,21.88],[0.5615,2.1133,25],[0.5775,2.1453,28.12],[0.5952,2.1764,31.25],[0.6146,2.2064,34.38],[0.6356,2.2354,37.5],[0.6581,2.2632,40.62],[0.6822,2.2897,43.75],[0.7076,2.3149,46.88],[0.7344,2.3386,50]],"s":3.65,"leg":"route to (0.5, 2.5)","r":0.6562,"dir":1,"T":15.26},{"t":"arc","pts":[[0.7344,2.3386,50],[0.7549,2.3549,53],[0.7762,2.3701,56],[0.7983,2.3842,59],[0.821,2.3971,62],[0.8445,2.4087,65],[0.8685,2.4192,68],[0.893,2.4283,71],[0.918,2.4362,74],[0.9433,2.4428,77],[0.969,2.448,80]],"s":1.92,"leg":"route to (0.5, 2.5)","r":0.5,"dir":1,"T":17.18},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":17.18},{"t":"arc","pts":[[0.969,2.448,80],[1.1166,2.4707,82.5],[1.265,2.487,85],[1.4141,2.4967,87.5],[1.5634,2.5,90]],"s":2.97,"leg":"route to (0.5, 2.5)","r":3.4232,"dir":1,"T":20.14},{"t":"msg","text":"Safe X leg: x -> 152.40 cm","T":20.14},{"t":"move","pts":[[1.5634,2.5,90],[5,2.5,90]],"s":9.19,"leg":"street","T":29.33},{"t":"msg","text":"PLOW TURN RIGHT -> heading 180","T":29.33},{"t":"square","at":[5,2.5,90],"T":29.33},{"t":"msg","text":"  SQUARE: squared on gridline 5.0","T":29.33},{"t":"move","pts":[[5,2.5,90],[4.836,2.5,90]],"s":1.48,"leg":"street","T":30.81},{"t":"arc","pts":[[4.836,2.5,90],[4.8717,2.499,93.12],[4.9074,2.4961,96.25],[4.9428,2.4912,99.38],[4.978,2.4844,102.5],[5.0127,2.4758,105.62],[5.0469,2.4652,108.75],[5.0804,2.4528,111.88],[5.1133,2.4385,115],[5.1453,2.4225,118.12],[5.1764,2.4048,121.25],[5.2064,2.3854,124.38],[5.2354,2.3644,127.5],[5.2632,2.3419,130.62],[5.2897,2.3178,133.75],[5.3149,2.2924,136.88],[5.3386,2.2656,140]],"s":3.65,"leg":"street","r":0.6562,"dir":1,"T":34.46},{"t":"arc","pts":[[5.3386,2.2656,140],[5.3549,2.2451,143],[5.3701,2.2238,146],[5.3842,2.2017,149],[5.3971,2.179,152],[5.4087,2.1555,155],[5.4192,2.1315,158],[5.4283,2.107,161],[5.4362,2.082,164],[5.4428,2.0567,167],[5.448,2.031,170]],"s":1.92,"leg":"street","r":0.5,"dir":1,"T":36.37},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":36.37},{"t":"arc","pts":[[5.448,2.031,170],[5.4707,1.8834,172.5],[5.487,1.735,175],[5.4967,1.5859,177.5],[5.5,1.4366,180]],"s":2.97,"leg":"street","r":3.4232,"dir":1,"T":39.34},{"t":"msg","text":"Safe Y leg: y -> 0.00 cm","T":39.34},{"t":"move","pts":[[5.5,1.4366,180],[5.5,0,180]],"s":3.89,"leg":"street","T":43.23},{"t":"msg","text":"Street replayed to [5.5, 0.0]","T":43.23},{"t":"msg","text":"Drop-off: approach (1.5, -0.5) then back in","T":44.23},{"t":"msg","text":"SAFEST -> (1.5, -0.5) via tile centres [(5.5, -0.5), (1.5, -0.5)]","T":44.23},{"t":"msg","text":"PLOW TURN RIGHT -> heading 270","T":44.23},{"t":"square","at":[5.5,0,180],"T":44.23},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":44.23},{"t":"move","pts":[[5.5,0,180],[5.5,0.164,180]],"s":1.48,"leg":"route to (1.5, -0.5)","T":45.71},{"t":"arc","pts":[[5.5,0.164,180],[5.499,0.1283,183.12],[5.4961,0.0926,186.25],[5.4912,0.0572,189.38],[5.4844,0.022,192.5],[5.4758,-0.0127,195.62],[5.4652,-0.0469,198.75],[5.4528,-0.0804,201.88],[5.4385,-0.1133,205],[5.4225,-0.1453,208.12],[5.4048,-0.1764,211.25],[5.3854,-0.2064,214.38],[5.3644,-0.2354,217.5],[5.3419,-0.2632,220.62],[5.3178,-0.2897,223.75],[5.2924,-0.3149,226.88],[5.2656,-0.3386,230]],"s":3.65,"leg":"route to (1.5, -0.5)","r":0.6562,"dir":1,"T":49.36},{"t":"arc","pts":[[5.2656,-0.3386,230],[5.2451,-0.3549,233],[5.2238,-0.3701,236],[5.2017,-0.3842,239],[5.179,-0.3971,242],[5.1555,-0.4087,245],[5.1315,-0.4192,248],[5.107,-0.4283,251],[5.082,-0.4362,254],[5.0567,-0.4428,257],[5.031,-0.448,260]],"s":1.92,"leg":"route to (1.5, -0.5)","r":0.5,"dir":1,"T":51.27},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":51.27},{"t":"arc","pts":[[5.031,-0.448,260],[4.8834,-0.4707,262.5],[4.735,-0.487,265],[4.5859,-0.4967,267.5],[4.4366,-0.5,270]],"s":2.97,"leg":"route to (1.5, -0.5)","r":3.4232,"dir":1,"T":54.24},{"t":"msg","text":"Safe X leg: x -> 45.72 cm","T":54.24},{"t":"move","pts":[[4.4366,-0.5,270],[1.5,-0.5,270]],"s":8.12,"leg":"route to (1.5, -0.5)","T":62.36},{"t":"msg","text":"Turning 90.0 deg (shortest angular turn)","T":62.36},{"t":"turn","pts":[[1.5,-0.5,270],[1.5,-0.5,0]],"s":3.42,"leg":"street","deg":90,"T":65.77},{"t":"move","pts":[[1.5,-0.5,0],[1.5,0,0]],"s":3.47,"leg":"street","T":69.24},{"t":"square","at":[1.5,0,0],"T":69.24},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":69.24},{"t":"move","pts":[[1.5,0,0],[1.5,-0.5906,0]],"s":4.53,"leg":"street","T":73.78},{"t":"msg","text":"DUMP: tilt the container floor 3 times","T":73.78},{"t":"dump","at":[1.5,-0.5906,0],"s":6.3,"T":80.08},{"t":"msg","text":"Safe Y leg: y -> -15.24 cm","T":80.08},{"t":"move","pts":[[1.5,-0.5906,0],[1.5,-0.5,0]],"s":0.49,"leg":"street","T":80.57},{"t":"conveyor","on":false,"T":80.57},{"t":"msg","text":"Returning to origin (safest path)","T":80.57},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(1.5, -0.5), (0.5, -0.5)]","T":80.57},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":80.57},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":80.57},{"t":"turn","pts":[[1.5,-0.5,0],[1.5,-0.5,270]],"s":3.42,"leg":"route to (0, 0)","deg":-90,"T":83.99},{"t":"move","pts":[[1.5,-0.5,270],[0.5,-0.5,270]],"s":2.95,"leg":"route to (0, 0)","T":86.94},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":86.94},{"t":"msg","text":"ARC RIGHT -> heading 0","T":86.94},{"t":"arc","pts":[[0.5,-0.5,270],[0.4738,-0.4993,273],[0.4477,-0.4973,276],[0.4218,-0.4938,279],[0.396,-0.4891,282],[0.3706,-0.483,285],[0.3455,-0.4755,288],[0.3208,-0.4668,291],[0.2966,-0.4568,294],[0.273,-0.4455,297],[0.25,-0.433,300],[0.2277,-0.4193,303],[0.2061,-0.4045,306],[0.1853,-0.3886,309],[0.1654,-0.3716,312],[0.1464,-0.3536,315],[0.1284,-0.3346,318],[0.1114,-0.3147,321],[0.0955,-0.2939,324],[0.0807,-0.2723,327],[0.067,-0.25,330],[0.0545,-0.227,333],[0.0432,-0.2034,336],[0.0332,-0.1792,339],[0.0245,-0.1545,342],[0.017,-0.1294,345],[0.0109,-0.104,348],[0.0062,-0.0782,351],[0.0027,-0.0523,354],[0.0007,-0.0262,357],[0,0,0]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":91.43},{"t":"square","at":[0,0,0],"T":91.43},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":91.43},{"t":"msg","text":"Home: (0.0, -0.0) cm facing 0.0 deg","T":91.43},{"t":"msg","text":"Phase 2 time: 91.4 s  (OK)","T":91.43},{"t":"phase","n":3,"T":91.43}]},{"name":"Straight street","s1":[1,3],"s2":[1,2],"d1":[2,-1],"d2":[3,-1],"boxes":[[1,1],[1,3],[2,1],[2,3],[3,1],[3,3],[4,1],[4,3]],"street":{"path":[[1,2.5],[5,2.5]],"exit":[5.5,2.5],"staging":[0.5,2.5],"entry_heading":90,"length_tiles":4},"expect":{"path":[[1,2.5],[5,2.5]],"exit":[5.5,2.5]},"checks":[{"name":"Street map is correct (turn points and end)","ok":true},{"name":"Exit tile is correct","ok":true},{"name":"Phase 1: wheels stay on the board","ok":true},{"name":"Back at the origin after Phase 1","ok":true},{"name":"Phase 2: never touches a box","ok":true},{"name":"Phase 2: dumped at the drop-off","ok":true},{"name":"Back at the origin after Phase 2","ok":true}],"times":{"1":81.6,"2":91.4},"events":[{"t":"phase","n":1,"T":0},{"t":"msg","text":"########## PHASE 1: MAPPING ##########","T":0},{"t":"msg","text":"Entrance (1.0, 2.5) heading 90 deg, staging point (0.5, 2.5)","T":0},{"t":"msg","text":"SAFEST -> (0.5, 2.5) via tile centres [(0.5, 0.5), (0.5, 2.5)]","T":0},{"t":"msg","text":"Safe Y leg: y -> 15.24 cm","T":0},{"t":"move","pts":[[0,0,0],[0,0.5,0]],"s":1.88,"leg":"route to (0.5, 2.5)","T":1.88},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":1.88},{"t":"msg","text":"Turning 90.0 deg (shortest angular turn)","T":1.88},{"t":"turn","pts":[[0,0.5,0],[0,0.5,90]],"s":3.42,"leg":"route to (0.5, 2.5)","deg":90,"T":5.29},{"t":"move","pts":[[0,0.5,90],[0.5,0.5,90]],"s":1.88,"leg":"route to (0.5, 2.5)","T":7.17},{"t":"msg","text":"Safe Y leg: y -> 60.96 cm","T":7.17},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":7.17},{"t":"turn","pts":[[0.5,0.5,90],[0.5,0.5,0]],"s":3.42,"leg":"route to (0.5, 2.5)","deg":-90,"T":10.59},{"t":"move","pts":[[0.5,0.5,0],[0.5,2,0]],"s":4.03,"leg":"route to (0.5, 2.5)","T":14.61},{"t":"square","at":[0.5,2,0],"T":14.61},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":14.61},{"t":"msg","text":"ARC RIGHT -> heading 90","T":14.61},{"t":"arc","pts":[[0.5,2,0],[0.5007,2.0262,3],[0.5027,2.0523,6],[0.5062,2.0782,9],[0.5109,2.104,12],[0.517,2.1294,15],[0.5245,2.1545,18],[0.5332,2.1792,21],[0.5432,2.2034,24],[0.5545,2.227,27],[0.567,2.25,30],[0.5807,2.2723,33],[0.5955,2.2939,36],[0.6114,2.3147,39],[0.6284,2.3346,42],[0.6464,2.3536,45],[0.6654,2.3716,48],[0.6853,2.3886,51],[0.7061,2.4045,54],[0.7277,2.4193,57],[0.75,2.433,60],[0.773,2.4455,63],[0.7966,2.4568,66],[0.8208,2.4668,69],[0.8455,2.4755,72],[0.8706,2.483,75],[0.896,2.4891,78],[0.9218,2.4938,81],[0.9477,2.4973,84],[0.9738,2.4993,87],[1,2.5,90]],"s":4.49,"leg":"route to (0.5, 2.5)","r":0.5,"dir":1,"T":19.1},{"t":"square","at":[1,2.5,90],"T":19.1},{"t":"msg","text":"  SQUARE: squared on gridline 1","T":19.1},{"t":"msg","text":"Leg 0: from (1.0, 2.5) heading 90","T":19.1},{"t":"move","pts":[[1,2.5,90],[2.1565,2.5,90]],"s":4.11,"leg":"street","walk":true,"T":23.22},{"t":"square","at":[2.1565,2.5,90],"T":24.02},{"t":"move","pts":[[2.1565,2.5,90],[3.1572,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":27.47},{"t":"square","at":[3.1572,2.5,90],"T":28.27},{"t":"move","pts":[[3.1572,2.5,90],[4.1578,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":31.72},{"t":"square","at":[4.1578,2.5,90],"T":32.52},{"t":"move","pts":[[4.1578,2.5,90],[5.1585,2.5,90]],"s":3.45,"leg":"street","walk":true,"T":35.98},{"t":"square","at":[5.1585,2.5,90],"T":36.78},{"t":"msg","text":"  END RULE: left opened and no box ahead (no touch)","T":39.57},{"t":"move","pts":[[5.1585,2.5,90],[6.0033,2.5,90]],"s":3.05,"leg":"street","walk":true,"T":39.82},{"t":"msg","text":"END OF STREET at (5.0, 2.5)","T":39.82},{"t":"move","pts":[[6.0033,2.5,90],[5,2.5,90]],"s":6.35,"leg":"street","T":46.18},{"t":"square","at":[5,2.5,90],"T":46.18},{"t":"msg","text":"  SQUARE: squared on gridline 5","T":46.18},{"t":"msg","text":"===== STREET MAP =====","T":46.18},{"t":"msg","text":"Entry heading: 90 deg   staging point: (0.5, 2.5)","T":46.18},{"t":"msg","text":"   0: (  1.0,   2.5)  entrance","T":46.18},{"t":"msg","text":"   1: (  5.0,   2.5)  end","T":46.18},{"t":"msg","text":"  exit tile (Phase 2 drives here): (5.5, 2.5)","T":46.18},{"t":"msg","text":"Street length: 4.0 tiles","T":46.18},{"t":"msg","text":"Map saved to /Users/andrew/Desktop/Claude_code/portfolio/211 final project code - v26/simulation/street_map.json","T":46.18},{"t":"msg","text":"Street mapped at 46.2 s","T":46.18},{"t":"msg","text":"Returning to origin (safest path)","T":46.18},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(5.5, 2.5), (5.5, 0.5), (0.5, 0.5)]","T":46.18},{"t":"square","at":[5,2.5,90],"T":46.18},{"t":"msg","text":"  SQUARE: squared on gridline 5","T":46.18},{"t":"msg","text":"ARC RIGHT -> heading 180","T":46.18},{"t":"arc","pts":[[5,2.5,90],[5.0262,2.4993,93],[5.0523,2.4973,96],[5.0782,2.4938,99],[5.104,2.4891,102],[5.1294,2.483,105],[5.1545,2.4755,108],[5.1792,2.4668,111],[5.2034,2.4568,114],[5.227,2.4455,117],[5.25,2.433,120],[5.2723,2.4193,123],[5.2939,2.4045,126],[5.3147,2.3886,129],[5.3346,2.3716,132],[5.3536,2.3536,135],[5.3716,2.3346,138],[5.3886,2.3147,141],[5.4045,2.2939,144],[5.4193,2.2723,147],[5.433,2.25,150],[5.4455,2.227,153],[5.4568,2.2034,156],[5.4668,2.1792,159],[5.4755,2.1545,162],[5.483,2.1294,165],[5.4891,2.104,168],[5.4938,2.0782,171],[5.4973,2.0523,174],[5.4993,2.0262,177],[5.5,2,180]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":50.67},{"t":"square","at":[5.5,2,180],"T":50.67},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":50.67},{"t":"msg","text":"Safe Y leg: y -> 30.48 cm","T":50.67},{"t":"move","pts":[[5.5,2,180],[5.5,1,180]],"s":2.95,"leg":"route to (0, 0)","T":53.62},{"t":"square","at":[5.5,1,180],"T":53.62},{"t":"msg","text":"  SQUARE: squared on gridline 1","T":53.62},{"t":"msg","text":"ARC RIGHT -> heading 270","T":53.62},{"t":"arc","pts":[[5.5,1,180],[5.4993,0.9738,183],[5.4973,0.9477,186],[5.4938,0.9218,189],[5.4891,0.896,192],[5.483,0.8706,195],[5.4755,0.8455,198],[5.4668,0.8208,201],[5.4568,0.7966,204],[5.4455,0.773,207],[5.433,0.75,210],[5.4193,0.7277,213],[5.4045,0.7061,216],[5.3886,0.6853,219],[5.3716,0.6654,222],[5.3536,0.6464,225],[5.3346,0.6284,228],[5.3147,0.6114,231],[5.2939,0.5955,234],[5.2723,0.5807,237],[5.25,0.567,240],[5.227,0.5545,243],[5.2034,0.5432,246],[5.1792,0.5332,249],[5.1545,0.5245,252],[5.1294,0.517,255],[5.104,0.5109,258],[5.0782,0.5062,261],[5.0523,0.5027,264],[5.0262,0.5007,267],[5,0.5,270]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":58.11},{"t":"square","at":[5,0.5,270],"T":58.11},{"t":"msg","text":"  SQUARE: squared on gridline 5","T":58.11},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":58.11},{"t":"move","pts":[[5,0.5,270],[0.5,0.5,270]],"s":12.48,"leg":"route to (0, 0)","T":70.59},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":70.59},{"t":"msg","text":"ARC LEFT -> heading 180","T":70.59},{"t":"arc","pts":[[0.5,0.5,270],[0.4738,0.4993,267],[0.4477,0.4973,264],[0.4218,0.4938,261],[0.396,0.4891,258],[0.3706,0.483,255],[0.3455,0.4755,252],[0.3208,0.4668,249],[0.2966,0.4568,246],[0.273,0.4455,243],[0.25,0.433,240],[0.2277,0.4193,237],[0.2061,0.4045,234],[0.1853,0.3886,231],[0.1654,0.3716,228],[0.1464,0.3536,225],[0.1284,0.3346,222],[0.1114,0.3147,219],[0.0955,0.2939,216],[0.0807,0.2723,213],[0.067,0.25,210],[0.0545,0.227,207],[0.0432,0.2034,204],[0.0332,0.1792,201],[0.0245,0.1545,198],[0.017,0.1294,195],[0.0109,0.104,192],[0.0062,0.0782,189],[0.0027,0.0523,186],[0.0007,0.0262,183],[0,0,180]],"s":4.59,"leg":"route to (0, 0)","r":0.5,"dir":-1,"T":75.18},{"t":"msg","text":"Turning -180.0 deg (shortest angular turn)","T":75.18},{"t":"turn","pts":[[0,0,180],[0,0,0]],"s":6.43,"leg":"street","deg":-180,"T":81.61},{"t":"square","at":[0,0,0],"T":81.61},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":81.61},{"t":"msg","text":"Home: (0.0, -0.0) cm facing 0.0 deg","T":81.61},{"t":"msg","text":"Phase 1 time: 81.6 s  (OK)","T":81.61},{"t":"phase","n":0,"T":81.61},{"t":"phase","n":2,"T":0},{"t":"msg","text":"########## PHASE 2: SNOW REMOVAL ##########","T":0},{"t":"msg","text":"===== STREET MAP =====","T":0},{"t":"msg","text":"Entry heading: 90 deg   staging point: (0.5, 2.5)","T":0},{"t":"msg","text":"   0: (  1.0,   2.5)  entrance","T":0},{"t":"msg","text":"   1: (  5.0,   2.5)  end","T":0},{"t":"msg","text":"  exit tile (Phase 2 drives here): (5.5, 2.5)","T":0},{"t":"msg","text":"Street length: 4.0 tiles","T":0},{"t":"conveyor","on":true,"T":0},{"t":"msg","text":"SAFEST -> (0.5, 2.5) via tile centres [(0.5, 0.5), (0.5, 2.5)]","T":0},{"t":"msg","text":"PLOW S-CURVE onto lane (0.5, 0.5) (radius 35 cm, 39 deg each way, 44 cm forward; room 80 cm)","T":0},{"t":"arc","pts":[[0,0,0],[0.0018,0.0643,3.21],[0.0072,0.1284,6.42],[0.0162,0.1921,9.63],[0.0287,0.2552,12.84],[0.0448,0.3176,16.05],[0.0643,0.3789,19.26],[0.0872,0.439,22.48],[0.1135,0.4977,25.69],[0.143,0.5549,28.9],[0.1756,0.6103,32.11],[0.2113,0.6639,35.32],[0.25,0.7153,38.53]],"s":4.28,"leg":"route to (0.5, 2.5)","r":1.1483,"dir":1,"T":4.28},{"t":"arc","pts":[[0.25,0.7153,38.53],[0.2887,0.7667,35.32],[0.3244,0.8203,32.11],[0.357,0.8757,28.9],[0.3865,0.9329,25.69],[0.4128,0.9916,22.48],[0.4357,1.0517,19.26],[0.4552,1.113,16.05],[0.4713,1.1753,12.84],[0.4838,1.2384,9.63],[0.4928,1.3022,6.42],[0.4982,1.3663,3.21],[0.5,1.4306,0]],"s":4.33,"leg":"route to (0.5, 2.5)","r":1.1483,"dir":-1,"T":8.61},{"t":"msg","text":"Safe Y leg: y -> 60.96 cm","T":8.61},{"t":"move","pts":[[0.5,1.4306,0],[0.5,2,0]],"s":1.52,"leg":"route to (0.5, 2.5)","T":10.13},{"t":"msg","text":"PLOW TURN RIGHT -> heading 90","T":10.13},{"t":"square","at":[0.5,2,0],"T":10.13},{"t":"msg","text":"  SQUARE: squared on gridline 2.0","T":10.13},{"t":"move","pts":[[0.5,2,0],[0.5,1.836,0]],"s":1.48,"leg":"route to (0.5, 2.5)","T":11.61},{"t":"arc","pts":[[0.5,1.836,0],[0.501,1.8717,3.12],[0.5039,1.9074,6.25],[0.5088,1.9428,9.38],[0.5156,1.978,12.5],[0.5242,2.0127,15.62],[0.5348,2.0469,18.75],[0.5472,2.0804,21.88],[0.5615,2.1133,25],[0.5775,2.1453,28.12],[0.5952,2.1764,31.25],[0.6146,2.2064,34.38],[0.6356,2.2354,37.5],[0.6581,2.2632,40.62],[0.6822,2.2897,43.75],[0.7076,2.3149,46.88],[0.7344,2.3386,50]],"s":3.65,"leg":"route to (0.5, 2.5)","r":0.6562,"dir":1,"T":15.26},{"t":"arc","pts":[[0.7344,2.3386,50],[0.7549,2.3549,53],[0.7762,2.3701,56],[0.7983,2.3842,59],[0.821,2.3971,62],[0.8445,2.4087,65],[0.8685,2.4192,68],[0.893,2.4283,71],[0.918,2.4362,74],[0.9433,2.4428,77],[0.969,2.448,80]],"s":1.92,"leg":"route to (0.5, 2.5)","r":0.5,"dir":1,"T":17.18},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":17.18},{"t":"arc","pts":[[0.969,2.448,80],[1.1166,2.4707,82.5],[1.265,2.487,85],[1.4141,2.4967,87.5],[1.5634,2.5,90]],"s":2.97,"leg":"route to (0.5, 2.5)","r":3.4232,"dir":1,"T":20.14},{"t":"msg","text":"Safe X leg: x -> 152.40 cm","T":20.14},{"t":"move","pts":[[1.5634,2.5,90],[5,2.5,90]],"s":9.19,"leg":"street","T":29.33},{"t":"msg","text":"Street replayed to [5.0, 2.5]","T":29.33},{"t":"msg","text":"Drop-off: approach (2.5, -0.5) then back in","T":30.33},{"t":"msg","text":"SAFEST -> (2.5, -0.5) via tile centres [(5.5, 2.5), (5.5, -0.5), (2.5, -0.5)]","T":30.33},{"t":"msg","text":"PLOW TURN RIGHT -> heading 180","T":30.33},{"t":"square","at":[5,2.5,90],"T":30.33},{"t":"msg","text":"  SQUARE: squared on gridline 5.0","T":30.33},{"t":"move","pts":[[5,2.5,90],[4.836,2.5,90]],"s":1.48,"leg":"route to (2.5, -0.5)","T":31.81},{"t":"arc","pts":[[4.836,2.5,90],[4.8717,2.499,93.12],[4.9074,2.4961,96.25],[4.9428,2.4912,99.38],[4.978,2.4844,102.5],[5.0127,2.4758,105.62],[5.0469,2.4652,108.75],[5.0804,2.4528,111.88],[5.1133,2.4385,115],[5.1453,2.4225,118.12],[5.1764,2.4048,121.25],[5.2064,2.3854,124.38],[5.2354,2.3644,127.5],[5.2632,2.3419,130.62],[5.2897,2.3178,133.75],[5.3149,2.2924,136.88],[5.3386,2.2656,140]],"s":3.65,"leg":"route to (2.5, -0.5)","r":0.6562,"dir":1,"T":35.46},{"t":"arc","pts":[[5.3386,2.2656,140],[5.3549,2.2451,143],[5.3701,2.2238,146],[5.3842,2.2017,149],[5.3971,2.179,152],[5.4087,2.1555,155],[5.4192,2.1315,158],[5.4283,2.107,161],[5.4362,2.082,164],[5.4428,2.0567,167],[5.448,2.031,170]],"s":1.92,"leg":"route to (2.5, -0.5)","r":0.5,"dir":1,"T":37.37},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":37.37},{"t":"arc","pts":[[5.448,2.031,170],[5.4707,1.8834,172.5],[5.487,1.735,175],[5.4967,1.5859,177.5],[5.5,1.4366,180]],"s":2.97,"leg":"route to (2.5, -0.5)","r":3.4232,"dir":1,"T":40.34},{"t":"msg","text":"Safe Y leg: y -> 0.00 cm","T":40.34},{"t":"move","pts":[[5.5,1.4366,180],[5.5,0,180]],"s":3.89,"leg":"route to (2.5, -0.5)","T":44.23},{"t":"msg","text":"PLOW TURN RIGHT -> heading 270","T":44.23},{"t":"square","at":[5.5,0,180],"T":44.23},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":44.23},{"t":"move","pts":[[5.5,0,180],[5.5,0.164,180]],"s":1.48,"leg":"route to (2.5, -0.5)","T":45.71},{"t":"arc","pts":[[5.5,0.164,180],[5.499,0.1283,183.12],[5.4961,0.0926,186.25],[5.4912,0.0572,189.38],[5.4844,0.022,192.5],[5.4758,-0.0127,195.62],[5.4652,-0.0469,198.75],[5.4528,-0.0804,201.88],[5.4385,-0.1133,205],[5.4225,-0.1453,208.12],[5.4048,-0.1764,211.25],[5.3854,-0.2064,214.38],[5.3644,-0.2354,217.5],[5.3419,-0.2632,220.62],[5.3178,-0.2897,223.75],[5.2924,-0.3149,226.88],[5.2656,-0.3386,230]],"s":3.65,"leg":"route to (2.5, -0.5)","r":0.6562,"dir":1,"T":49.36},{"t":"arc","pts":[[5.2656,-0.3386,230],[5.2451,-0.3549,233],[5.2238,-0.3701,236],[5.2017,-0.3842,239],[5.179,-0.3971,242],[5.1555,-0.4087,245],[5.1315,-0.4192,248],[5.107,-0.4283,251],[5.082,-0.4362,254],[5.0567,-0.4428,257],[5.031,-0.448,260]],"s":1.92,"leg":"route to (2.5, -0.5)","r":0.5,"dir":1,"T":51.27},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":51.27},{"t":"arc","pts":[[5.031,-0.448,260],[4.8834,-0.4707,262.5],[4.735,-0.487,265],[4.5859,-0.4967,267.5],[4.4366,-0.5,270]],"s":2.97,"leg":"route to (2.5, -0.5)","r":3.4232,"dir":1,"T":54.24},{"t":"msg","text":"Safe X leg: x -> 76.20 cm","T":54.24},{"t":"move","pts":[[4.4366,-0.5,270],[2.5,-0.5,270]],"s":5.47,"leg":"route to (2.5, -0.5)","T":59.71},{"t":"msg","text":"Turning 90.0 deg (shortest angular turn)","T":59.71},{"t":"turn","pts":[[2.5,-0.5,270],[2.5,-0.5,0]],"s":3.42,"leg":"street","deg":90,"T":63.12},{"t":"move","pts":[[2.5,-0.5,0],[2.5,0,0]],"s":3.47,"leg":"street","T":66.59},{"t":"square","at":[2.5,0,0],"T":66.59},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":66.59},{"t":"move","pts":[[2.5,0,0],[2.5,-0.5906,0]],"s":4.53,"leg":"street","T":71.12},{"t":"msg","text":"DUMP: tilt the container floor 3 times","T":71.12},{"t":"dump","at":[2.5,-0.5906,0],"s":6.3,"T":77.42},{"t":"msg","text":"Safe Y leg: y -> -15.24 cm","T":77.42},{"t":"move","pts":[[2.5,-0.5906,0],[2.5,-0.5,0]],"s":0.49,"leg":"street","T":77.92},{"t":"conveyor","on":false,"T":77.92},{"t":"msg","text":"Returning to origin (safest path)","T":77.92},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(2.5, -0.5), (0.5, -0.5)]","T":77.92},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":77.92},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":77.92},{"t":"turn","pts":[[2.5,-0.5,0],[2.5,-0.5,270]],"s":3.42,"leg":"route to (0, 0)","deg":-90,"T":81.34},{"t":"move","pts":[[2.5,-0.5,270],[0.5,-0.5,270]],"s":5.6,"leg":"route to (0, 0)","T":86.94},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":86.94},{"t":"msg","text":"ARC RIGHT -> heading 0","T":86.94},{"t":"arc","pts":[[0.5,-0.5,270],[0.4738,-0.4993,273],[0.4477,-0.4973,276],[0.4218,-0.4938,279],[0.396,-0.4891,282],[0.3706,-0.483,285],[0.3455,-0.4755,288],[0.3208,-0.4668,291],[0.2966,-0.4568,294],[0.273,-0.4455,297],[0.25,-0.433,300],[0.2277,-0.4193,303],[0.2061,-0.4045,306],[0.1853,-0.3886,309],[0.1654,-0.3716,312],[0.1464,-0.3536,315],[0.1284,-0.3346,318],[0.1114,-0.3147,321],[0.0955,-0.2939,324],[0.0807,-0.2723,327],[0.067,-0.25,330],[0.0545,-0.227,333],[0.0432,-0.2034,336],[0.0332,-0.1792,339],[0.0245,-0.1545,342],[0.017,-0.1294,345],[0.0109,-0.104,348],[0.0062,-0.0782,351],[0.0027,-0.0523,354],[0.0007,-0.0262,357],[0,0,0]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":91.43},{"t":"square","at":[0,0,0],"T":91.43},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":91.43},{"t":"msg","text":"Home: (-0.0, -0.0) cm facing 0.0 deg","T":91.43},{"t":"msg","text":"Phase 2 time: 91.4 s  (OK)","T":91.43},{"t":"phase","n":3,"T":91.43}]},{"name":"U-turn (two right turns)","s1":[2,0],"s2":[3,0],"d1":[8,1],"d2":[8,2],"boxes":[[1,0],[1,1],[1,2],[1,3],[2,3],[3,0],[3,1],[3,3],[4,3],[5,0],[5,1],[5,2],[5,3]],"street":{"path":[[2.5,0],[2.5,2.5],[4.5,2.5],[4.5,0]],"exit":[4.5,-0.5],"staging":[2.5,-0.5],"entry_heading":0,"length_tiles":7},"expect":{"path":[[2.5,0],[2.5,2.5],[4.5,2.5],[4.5,0]],"exit":[4.5,-0.5]},"checks":[{"name":"Street map is correct (turn points and end)","ok":true},{"name":"Exit tile is correct","ok":true},{"name":"Phase 1: wheels stay on the board","ok":true},{"name":"Back at the origin after Phase 1","ok":true},{"name":"Phase 2: never touches a box","ok":true},{"name":"Phase 2: dumped at the drop-off","ok":true},{"name":"Back at the origin after Phase 2","ok":true}],"times":{"1":91.9,"2":140.9},"events":[{"t":"phase","n":1,"T":0},{"t":"msg","text":"########## PHASE 1: MAPPING ##########","T":0},{"t":"msg","text":"Entrance (2.5, 0.0) heading 0 deg, staging point (2.5, -0.5)","T":0},{"t":"msg","text":"SAFEST -> (2.5, -0.5) via tile centres [(0.5, 0.5), (2.5, 0.5), (2.5, -0.5)]","T":0},{"t":"msg","text":"Safe Y leg: y -> 15.24 cm","T":0},{"t":"move","pts":[[0,0,0],[0,0.5,0]],"s":1.88,"leg":"route to (2.5, -0.5)","T":1.88},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":1.88},{"t":"msg","text":"Turning 90.0 deg (shortest angular turn)","T":1.88},{"t":"turn","pts":[[0,0.5,0],[0,0.5,90]],"s":3.42,"leg":"route to (2.5, -0.5)","deg":90,"T":5.29},{"t":"move","pts":[[0,0.5,90],[0.5,0.5,90]],"s":1.88,"leg":"route to (2.5, -0.5)","T":7.17},{"t":"msg","text":"Safe X leg: x -> 60.96 cm","T":7.17},{"t":"move","pts":[[0.5,0.5,90],[2,0.5,90]],"s":4.03,"leg":"route to (2.5, -0.5)","contacts":[{"what":"box (1, 0)","x":1.031,"y":0.844}],"T":11.2},{"t":"square","at":[2,0.5,90],"T":11.2},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":11.2},{"t":"msg","text":"ARC RIGHT -> heading 180","T":11.2},{"t":"arc","pts":[[2,0.5,90],[2.0262,0.4993,93],[2.0523,0.4973,96],[2.0782,0.4938,99],[2.104,0.4891,102],[2.1294,0.483,105],[2.1545,0.4755,108],[2.1792,0.4668,111],[2.2034,0.4568,114],[2.227,0.4455,117],[2.25,0.433,120],[2.2723,0.4193,123],[2.2939,0.4045,126],[2.3147,0.3886,129],[2.3346,0.3716,132],[2.3536,0.3536,135],[2.3716,0.3346,138],[2.3886,0.3147,141],[2.4045,0.2939,144],[2.4193,0.2723,147],[2.433,0.25,150],[2.4455,0.227,153],[2.4568,0.2034,156],[2.4668,0.1792,159],[2.4755,0.1545,162],[2.483,0.1294,165],[2.4891,0.104,168],[2.4938,0.0782,171],[2.4973,0.0523,174],[2.4993,0.0262,177],[2.5,0,180]],"s":4.49,"leg":"route to (2.5, -0.5)","r":0.5,"dir":1,"T":15.69},{"t":"square","at":[2.5,0,180],"T":15.69},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":15.69},{"t":"msg","text":"Safe Y leg: y -> -15.24 cm","T":15.69},{"t":"move","pts":[[2.5,0,180],[2.5,-0.5,180]],"s":1.88,"leg":"route to (2.5, -0.5)","T":17.56},{"t":"msg","text":"Turning -180.0 deg (shortest angular turn)","T":17.56},{"t":"turn","pts":[[2.5,-0.5,180],[2.5,-0.5,0]],"s":6.43,"leg":"route to (2.5, -0.5)","deg":-180,"T":24},{"t":"msg","text":"Safe Y leg: y -> 0.00 cm","T":24},{"t":"move","pts":[[2.5,-0.5,0],[2.5,0,0]],"s":1.38,"leg":"street","T":25.37},{"t":"msg","text":"Leg 0: from (2.5, 0.0) heading 0","T":25.37},{"t":"move","pts":[[2.5,0,0],[2.5,1.1565,0]],"s":4.11,"leg":"street","walk":true,"T":29.48},{"t":"square","at":[2.5,1.1565,0],"T":30.28},{"t":"move","pts":[[2.5,1.1565,0],[2.5,2.1572,0]],"s":3.45,"leg":"street","walk":true,"T":33.74},{"t":"square","at":[2.5,2.1572,0],"T":34.54},{"t":"move","pts":[[2.5,2.1572,0],[2.5,2.8379,0]],"s":2.43,"leg":"street","walk":true,"T":36.97},{"t":"touch","at":[2.5,2.8379,0],"T":36.97},{"t":"us","at":[2.5,2.8379,0],"d":7.8,"open":false,"T":37.18},{"t":"msg","text":"  TOUCH: box at gridline 3 | left: 7.8 cm -> box","T":37.18},{"t":"msg","text":"TURN RIGHT (left closed) at (2.5, 2.5) -> heading 90","T":37.18},{"t":"move","pts":[[2.5,2.8379,0],[2.5,2,0]],"s":5.41,"leg":"street","T":42.59},{"t":"square","at":[2.5,2,0],"T":42.59},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":42.59},{"t":"msg","text":"ARC RIGHT -> heading 90","T":42.59},{"t":"arc","pts":[[2.5,2,0],[2.5007,2.0262,3],[2.5027,2.0523,6],[2.5062,2.0782,9],[2.5109,2.104,12],[2.517,2.1294,15],[2.5245,2.1545,18],[2.5332,2.1792,21],[2.5432,2.2034,24],[2.5545,2.227,27],[2.567,2.25,30],[2.5807,2.2723,33],[2.5955,2.2939,36],[2.6114,2.3147,39],[2.6284,2.3346,42],[2.6464,2.3536,45],[2.6654,2.3716,48],[2.6853,2.3886,51],[2.7061,2.4045,54],[2.7277,2.4193,57],[2.75,2.433,60],[2.773,2.4455,63],[2.7966,2.4568,66],[2.8208,2.4668,69],[2.8455,2.4755,72],[2.8706,2.483,75],[2.896,2.4891,78],[2.9218,2.4938,81],[2.9477,2.4973,84],[2.9738,2.4993,87],[3,2.5,90]],"s":4.49,"leg":"street","r":0.5,"dir":1,"T":47.08},{"t":"square","at":[3,2.5,90],"T":47.08},{"t":"msg","text":"  SQUARE: squared on gridline 3","T":47.08},{"t":"msg","text":"Leg 1: from (3.0, 2.5) heading 90","T":47.08},{"t":"move","pts":[[3,2.5,90],[4.1565,2.5,90]],"s":4.11,"leg":"street","walk":true,"T":51.19},{"t":"square","at":[4.1565,2.5,90],"T":51.99},{"t":"move","pts":[[4.1565,2.5,90],[4.8373,2.5,90]],"s":2.43,"leg":"street","walk":true,"T":54.43},{"t":"touch","at":[4.8373,2.5,90],"T":54.43},{"t":"us","at":[4.8373,2.5,90],"d":7.8,"open":false,"T":54.64},{"t":"msg","text":"  TOUCH: box at gridline 5 | left: 7.8 cm -> box","T":54.64},{"t":"msg","text":"TURN RIGHT (left closed) at (4.5, 2.5) -> heading 180","T":54.64},{"t":"move","pts":[[4.8373,2.5,90],[4,2.5,90]],"s":5.4,"leg":"street","T":60.04},{"t":"square","at":[4,2.5,90],"T":60.04},{"t":"msg","text":"  SQUARE: squared on gridline 4","T":60.04},{"t":"msg","text":"ARC RIGHT -> heading 180","T":60.04},{"t":"arc","pts":[[4,2.5,90],[4.0262,2.4993,93],[4.0523,2.4973,96],[4.0782,2.4938,99],[4.104,2.4891,102],[4.1294,2.483,105],[4.1545,2.4755,108],[4.1792,2.4668,111],[4.2034,2.4568,114],[4.227,2.4455,117],[4.25,2.433,120],[4.2723,2.4193,123],[4.2939,2.4045,126],[4.3147,2.3886,129],[4.3346,2.3716,132],[4.3536,2.3536,135],[4.3716,2.3346,138],[4.3886,2.3147,141],[4.4045,2.2939,144],[4.4193,2.2723,147],[4.433,2.25,150],[4.4455,2.227,153],[4.4568,2.2034,156],[4.4668,2.1792,159],[4.4755,2.1545,162],[4.483,2.1294,165],[4.4891,2.104,168],[4.4938,2.0782,171],[4.4973,2.0523,174],[4.4993,2.0262,177],[4.5,2,180]],"s":4.49,"leg":"street","r":0.5,"dir":1,"T":64.53},{"t":"square","at":[4.5,2,180],"T":64.53},{"t":"msg","text":"  SQUARE: squared on gridline 2","T":64.53},{"t":"msg","text":"Leg 2: from (4.5, 2.0) heading 180","T":64.53},{"t":"move","pts":[[4.5,2,180],[4.5,0.8435,180]],"s":4.11,"leg":"street","walk":true,"T":68.64},{"t":"square","at":[4.5,0.8435,180],"T":69.44},{"t":"msg","text":"  END RULE: outer ring reached with no touch (gridline 0 along the leg)","T":72.24},{"t":"move","pts":[[4.5,0.8435,180],[4.5,-0.0013,180]],"s":3.05,"leg":"street","walk":true,"T":72.49},{"t":"msg","text":"END OF STREET at (4.5, 0.0)","T":72.49},{"t":"move","pts":[[4.5,-0.0013,180],[4.5,0,180]],"s":0.61,"leg":"street","T":73.1},{"t":"square","at":[4.5,0,180],"T":73.1},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":73.1},{"t":"msg","text":"===== STREET MAP =====","T":73.1},{"t":"msg","text":"Entry heading: 0 deg   staging point: (2.5, -0.5)","T":73.1},{"t":"msg","text":"   0: (  2.5,   0.0)  entrance","T":73.1},{"t":"msg","text":"   1: (  2.5,   2.5)  turn","T":73.1},{"t":"msg","text":"   2: (  4.5,   2.5)  turn","T":73.1},{"t":"msg","text":"   3: (  4.5,   0.0)  end","T":73.1},{"t":"msg","text":"  exit tile (Phase 2 drives here): (4.5, -0.5)","T":73.1},{"t":"msg","text":"Street length: 7.0 tiles","T":73.1},{"t":"msg","text":"Map saved to /Users/andrew/Desktop/Claude_code/portfolio/211 final project code - v26/simulation/street_map.json","T":73.1},{"t":"msg","text":"Street mapped at 73.1 s","T":73.1},{"t":"msg","text":"Returning to origin (safest path)","T":73.1},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(4.5, -0.5), (0.5, -0.5)]","T":73.1},{"t":"square","at":[4.5,0,180],"T":73.1},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":73.1},{"t":"msg","text":"ARC RIGHT -> heading 270","T":73.1},{"t":"arc","pts":[[4.5,0,180],[4.4993,-0.0262,183],[4.4973,-0.0523,186],[4.4938,-0.0782,189],[4.4891,-0.104,192],[4.483,-0.1294,195],[4.4755,-0.1545,198],[4.4668,-0.1792,201],[4.4568,-0.2034,204],[4.4455,-0.227,207],[4.433,-0.25,210],[4.4193,-0.2723,213],[4.4045,-0.2939,216],[4.3886,-0.3147,219],[4.3716,-0.3346,222],[4.3536,-0.3536,225],[4.3346,-0.3716,228],[4.3147,-0.3886,231],[4.2939,-0.4045,234],[4.2723,-0.4193,237],[4.25,-0.433,240],[4.227,-0.4455,243],[4.2034,-0.4568,246],[4.1792,-0.4668,249],[4.1545,-0.4755,252],[4.1294,-0.483,255],[4.104,-0.4891,258],[4.0782,-0.4938,261],[4.0523,-0.4973,264],[4.0262,-0.4993,267],[4,-0.5,270]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":77.59},{"t":"square","at":[4,-0.5,270],"T":77.59},{"t":"msg","text":"  SQUARE: squared on gridline 4","T":77.59},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":77.59},{"t":"move","pts":[[4,-0.5,270],[0.5,-0.5,270]],"s":9.83,"leg":"route to (0, 0)","T":87.42},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":87.42},{"t":"msg","text":"ARC RIGHT -> heading 0","T":87.42},{"t":"arc","pts":[[0.5,-0.5,270],[0.4738,-0.4993,273],[0.4477,-0.4973,276],[0.4218,-0.4938,279],[0.396,-0.4891,282],[0.3706,-0.483,285],[0.3455,-0.4755,288],[0.3208,-0.4668,291],[0.2966,-0.4568,294],[0.273,-0.4455,297],[0.25,-0.433,300],[0.2277,-0.4193,303],[0.2061,-0.4045,306],[0.1853,-0.3886,309],[0.1654,-0.3716,312],[0.1464,-0.3536,315],[0.1284,-0.3346,318],[0.1114,-0.3147,321],[0.0955,-0.2939,324],[0.0807,-0.2723,327],[0.067,-0.25,330],[0.0545,-0.227,333],[0.0432,-0.2034,336],[0.0332,-0.1792,339],[0.0245,-0.1545,342],[0.017,-0.1294,345],[0.0109,-0.104,348],[0.0062,-0.0782,351],[0.0027,-0.0523,354],[0.0007,-0.0262,357],[0,0,0]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":91.91},{"t":"square","at":[0,0,0],"T":91.91},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":91.91},{"t":"msg","text":"Home: (-0.0, -0.0) cm facing 0.0 deg","T":91.91},{"t":"msg","text":"Phase 1 time: 91.9 s  (OK)","T":91.91},{"t":"phase","n":0,"T":91.91},{"t":"phase","n":2,"T":0},{"t":"msg","text":"########## PHASE 2: SNOW REMOVAL ##########","T":0},{"t":"msg","text":"===== STREET MAP =====","T":0},{"t":"msg","text":"Entry heading: 0 deg   staging point: (2.5, -0.5)","T":0},{"t":"msg","text":"   0: (  2.5,   0.0)  entrance","T":0},{"t":"msg","text":"   1: (  2.5,   2.5)  turn","T":0},{"t":"msg","text":"   2: (  4.5,   2.5)  turn","T":0},{"t":"msg","text":"   3: (  4.5,   0.0)  end","T":0},{"t":"msg","text":"  exit tile (Phase 2 drives here): (4.5, -0.5)","T":0},{"t":"msg","text":"Street length: 7.0 tiles","T":0},{"t":"conveyor","on":true,"T":0},{"t":"msg","text":"SAFEST -> (2.5, -0.5) via tile centres [(0.5, -0.5), (2.5, -0.5)]","T":0},{"t":"msg","text":"Safe Y leg: y -> -15.24 cm","T":0},{"t":"msg","text":"Turning -180.0 deg (shortest angular turn)","T":0},{"t":"turn","pts":[[0,0,0],[0,0,180]],"s":6.43,"leg":"route to (2.5, -0.5)","deg":-180,"T":6.43},{"t":"move","pts":[[0,0,180],[0,-0.5,180]],"s":1.88,"leg":"route to (2.5, -0.5)","T":8.31},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":8.31},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":8.31},{"t":"turn","pts":[[0,-0.5,180],[0,-0.5,90]],"s":3.42,"leg":"route to (2.5, -0.5)","deg":-90,"T":11.73},{"t":"move","pts":[[0,-0.5,90],[0.5,-0.5,90]],"s":1.88,"leg":"route to (2.5, -0.5)","T":13.6},{"t":"msg","text":"Safe X leg: x -> 60.96 cm","T":13.6},{"t":"move","pts":[[0.5,-0.5,90],[2,-0.5,90]],"s":4.03,"leg":"route to (2.5, -0.5)","T":17.63},{"t":"msg","text":"PLOW TURN LEFT -> heading 0","T":17.63},{"t":"square","at":[2,-0.5,90],"T":17.63},{"t":"msg","text":"  SQUARE: squared on gridline 2.0","T":17.63},{"t":"move","pts":[[2,-0.5,90],[1.836,-0.5,90]],"s":1.48,"leg":"route to (2.5, -0.5)","T":19.1},{"t":"arc","pts":[[1.836,-0.5,90],[1.8717,-0.499,86.88],[1.9074,-0.4961,83.75],[1.9428,-0.4912,80.62],[1.978,-0.4844,77.5],[2.0127,-0.4758,74.38],[2.0469,-0.4652,71.25],[2.0804,-0.4528,68.12],[2.1133,-0.4385,65],[2.1453,-0.4225,61.88],[2.1764,-0.4048,58.75],[2.2064,-0.3854,55.62],[2.2354,-0.3644,52.5],[2.2632,-0.3419,49.38],[2.2897,-0.3178,46.25],[2.3149,-0.2924,43.12],[2.3386,-0.2656,40]],"s":3.71,"leg":"route to (2.5, -0.5)","r":0.6562,"dir":-1,"T":22.81},{"t":"arc","pts":[[2.3386,-0.2656,40],[2.3549,-0.2451,37],[2.3701,-0.2238,34],[2.3842,-0.2017,31],[2.3971,-0.179,28],[2.4087,-0.1555,25],[2.4192,-0.1315,22],[2.4283,-0.107,19],[2.4362,-0.082,16],[2.4428,-0.0567,13],[2.448,-0.031,10]],"s":1.95,"leg":"route to (2.5, -0.5)","r":0.5,"dir":-1,"T":24.77},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":24.77},{"t":"arc","pts":[[2.448,-0.031,10],[2.4707,0.1166,7.5],[2.487,0.265,5],[2.4967,0.4141,2.5],[2.5,0.5634,0]],"s":2.98,"leg":"route to (2.5, -0.5)","r":3.4232,"dir":-1,"T":27.75},{"t":"msg","text":"Safe Y leg: y -> 60.96 cm","T":27.75},{"t":"move","pts":[[2.5,0.5634,0],[2.5,2,0]],"s":3.89,"leg":"street","T":31.64},{"t":"msg","text":"PLOW TURN RIGHT -> heading 90","T":31.64},{"t":"square","at":[2.5,2,0],"T":31.64},{"t":"msg","text":"  SQUARE: squared on gridline 2.0","T":31.64},{"t":"move","pts":[[2.5,2,0],[2.5,1.836,0]],"s":1.48,"leg":"street","T":33.11},{"t":"arc","pts":[[2.5,1.836,0],[2.501,1.8717,3.12],[2.5039,1.9074,6.25],[2.5088,1.9428,9.38],[2.5156,1.978,12.5],[2.5242,2.0127,15.62],[2.5348,2.0469,18.75],[2.5472,2.0804,21.88],[2.5615,2.1133,25],[2.5775,2.1453,28.12],[2.5952,2.1764,31.25],[2.6146,2.2064,34.38],[2.6356,2.2354,37.5],[2.6581,2.2632,40.62],[2.6822,2.2897,43.75],[2.7076,2.3149,46.88],[2.7344,2.3386,50]],"s":3.65,"leg":"street","r":0.6562,"dir":1,"T":36.76},{"t":"arc","pts":[[2.7344,2.3386,50],[2.7549,2.3549,53],[2.7762,2.3701,56],[2.7983,2.3842,59],[2.821,2.3971,62],[2.8445,2.4087,65],[2.8685,2.4192,68],[2.893,2.4283,71],[2.918,2.4362,74],[2.9433,2.4428,77],[2.969,2.448,80]],"s":1.92,"leg":"street","r":0.5,"dir":1,"T":38.68},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":38.68},{"t":"arc","pts":[[2.969,2.448,80],[3.1166,2.4707,82.5],[3.265,2.487,85],[3.4141,2.4967,87.5],[3.5634,2.5,90]],"s":2.97,"leg":"street","r":3.4232,"dir":1,"T":41.64},{"t":"msg","text":"Safe X leg: x -> 121.92 cm","T":41.64},{"t":"move","pts":[[3.5634,2.5,90],[4,2.5,90]],"s":1.24,"leg":"street","T":42.88},{"t":"msg","text":"PLOW TURN RIGHT -> heading 180","T":42.88},{"t":"square","at":[4,2.5,90],"T":42.88},{"t":"msg","text":"  SQUARE: squared on gridline 4.0","T":42.88},{"t":"move","pts":[[4,2.5,90],[3.836,2.5,90]],"s":1.48,"leg":"street","T":44.36},{"t":"arc","pts":[[3.836,2.5,90],[3.8717,2.499,93.12],[3.9074,2.4961,96.25],[3.9428,2.4912,99.38],[3.978,2.4844,102.5],[4.0127,2.4758,105.62],[4.0469,2.4652,108.75],[4.0804,2.4528,111.88],[4.1133,2.4385,115],[4.1453,2.4225,118.12],[4.1764,2.4048,121.25],[4.2064,2.3854,124.38],[4.2354,2.3644,127.5],[4.2632,2.3419,130.62],[4.2897,2.3178,133.75],[4.3149,2.2924,136.88],[4.3386,2.2656,140]],"s":3.65,"leg":"street","r":0.6562,"dir":1,"T":48.01},{"t":"arc","pts":[[4.3386,2.2656,140],[4.3549,2.2451,143],[4.3701,2.2238,146],[4.3842,2.2017,149],[4.3971,2.179,152],[4.4087,2.1555,155],[4.4192,2.1315,158],[4.4283,2.107,161],[4.4362,2.082,164],[4.4428,2.0567,167],[4.448,2.031,170]],"s":1.92,"leg":"street","r":0.5,"dir":1,"T":49.92},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":49.92},{"t":"arc","pts":[[4.448,2.031,170],[4.4707,1.8834,172.5],[4.487,1.735,175],[4.4967,1.5859,177.5],[4.5,1.4366,180]],"s":2.97,"leg":"street","r":3.4232,"dir":1,"T":52.89},{"t":"msg","text":"Safe Y leg: y -> 0.00 cm","T":52.89},{"t":"move","pts":[[4.5,1.4366,180],[4.5,0,180]],"s":3.89,"leg":"street","T":56.78},{"t":"msg","text":"Street replayed to [4.5, 0.0]","T":56.78},{"t":"msg","text":"Drop-off: approach (7.5, 1.5) then back in","T":57.78},{"t":"msg","text":"SAFEST -> (7.5, 1.5) via tile centres [(4.5, -0.5), (7.5, -0.5), (7.5, 1.5)]","T":57.78},{"t":"msg","text":"PLOW TURN LEFT -> heading 90","T":57.78},{"t":"square","at":[4.5,0,180],"T":57.78},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":57.78},{"t":"move","pts":[[4.5,0,180],[4.5,0.164,180]],"s":1.48,"leg":"route to (7.5, 1.5)","T":59.26},{"t":"arc","pts":[[4.5,0.164,180],[4.501,0.1283,176.88],[4.5039,0.0926,173.75],[4.5088,0.0572,170.62],[4.5156,0.022,167.5],[4.5242,-0.0127,164.38],[4.5348,-0.0469,161.25],[4.5472,-0.0804,158.12],[4.5615,-0.1133,155],[4.5775,-0.1453,151.88],[4.5952,-0.1764,148.75],[4.6146,-0.2064,145.62],[4.6356,-0.2354,142.5],[4.6581,-0.2632,139.38],[4.6822,-0.2897,136.25],[4.7076,-0.3149,133.12],[4.7344,-0.3386,130]],"s":3.71,"leg":"route to (7.5, 1.5)","r":0.6562,"dir":-1,"T":62.97},{"t":"arc","pts":[[4.7344,-0.3386,130],[4.7549,-0.3549,127],[4.7762,-0.3701,124],[4.7983,-0.3842,121],[4.821,-0.3971,118],[4.8445,-0.4087,115],[4.8685,-0.4192,112],[4.893,-0.4283,109],[4.918,-0.4362,106],[4.9433,-0.4428,103],[4.969,-0.448,100]],"s":1.95,"leg":"route to (7.5, 1.5)","r":0.5,"dir":-1,"T":64.92},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":64.92},{"t":"arc","pts":[[4.969,-0.448,100],[5.1166,-0.4707,97.5],[5.265,-0.487,95],[5.4141,-0.4967,92.5],[5.5634,-0.5,90]],"s":2.98,"leg":"route to (7.5, 1.5)","r":3.4232,"dir":-1,"T":67.9},{"t":"msg","text":"Safe X leg: x -> 213.36 cm","T":67.9},{"t":"move","pts":[[5.5634,-0.5,90],[7,-0.5,90]],"s":3.89,"leg":"route to (7.5, 1.5)","T":71.79},{"t":"msg","text":"PLOW TURN LEFT -> heading 0","T":71.79},{"t":"square","at":[7,-0.5,90],"T":71.79},{"t":"msg","text":"  SQUARE: squared on gridline 7.0","T":71.79},{"t":"move","pts":[[7,-0.5,90],[6.836,-0.5,90]],"s":1.48,"leg":"route to (7.5, 1.5)","T":73.27},{"t":"arc","pts":[[6.836,-0.5,90],[6.8717,-0.499,86.88],[6.9074,-0.4961,83.75],[6.9428,-0.4912,80.62],[6.978,-0.4844,77.5],[7.0127,-0.4758,74.38],[7.0469,-0.4652,71.25],[7.0804,-0.4528,68.12],[7.1133,-0.4385,65],[7.1453,-0.4225,61.88],[7.1764,-0.4048,58.75],[7.2064,-0.3854,55.62],[7.2354,-0.3644,52.5],[7.2632,-0.3419,49.38],[7.2897,-0.3178,46.25],[7.3149,-0.2924,43.12],[7.3386,-0.2656,40]],"s":3.71,"leg":"route to (7.5, 1.5)","r":0.6562,"dir":-1,"T":76.98},{"t":"arc","pts":[[7.3386,-0.2656,40],[7.3549,-0.2451,37],[7.3701,-0.2238,34],[7.3842,-0.2017,31],[7.3971,-0.179,28],[7.4087,-0.1555,25],[7.4192,-0.1315,22],[7.4283,-0.107,19],[7.4362,-0.082,16],[7.4428,-0.0567,13],[7.448,-0.031,10]],"s":1.95,"leg":"route to (7.5, 1.5)","r":0.5,"dir":-1,"T":78.93},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":78.93},{"t":"arc","pts":[[7.448,-0.031,10],[7.4707,0.1166,7.5],[7.487,0.265,5],[7.4967,0.4141,2.5],[7.5,0.5634,0]],"s":2.98,"leg":"route to (7.5, 1.5)","r":3.4232,"dir":-1,"T":81.91},{"t":"msg","text":"Safe Y leg: y -> 45.72 cm","T":81.91},{"t":"move","pts":[[7.5,0.5634,0],[7.5,1.5,0]],"s":2.81,"leg":"route to (7.5, 1.5)","T":84.72},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":84.72},{"t":"turn","pts":[[7.5,1.5,0],[7.5,1.5,270]],"s":3.42,"leg":"street","deg":-90,"T":88.14},{"t":"move","pts":[[7.5,1.5,270],[7,1.5,270]],"s":3.47,"leg":"street","T":91.61},{"t":"square","at":[7,1.5,270],"T":91.61},{"t":"msg","text":"  SQUARE: squared on gridline 7.0","T":91.61},{"t":"move","pts":[[7,1.5,270],[7.5906,1.5,270]],"s":4.53,"leg":"street","T":96.14},{"t":"msg","text":"DUMP: tilt the container floor 3 times","T":96.14},{"t":"dump","at":[7.5906,1.5,270],"s":6.3,"T":102.44},{"t":"msg","text":"Safe X leg: x -> 228.60 cm","T":102.44},{"t":"move","pts":[[7.5906,1.5,270],[7.5,1.5,270]],"s":0.49,"leg":"street","T":102.94},{"t":"conveyor","on":false,"T":102.94},{"t":"msg","text":"Returning to origin (safest path)","T":102.94},{"t":"msg","text":"SAFEST -> (0.0, 0.0) via tile centres [(7.5, 1.5), (7.5, -0.5), (0.5, -0.5)]","T":102.94},{"t":"msg","text":"Safe Y leg: y -> 0.00 cm","T":102.94},{"t":"msg","text":"Turning -90.0 deg (shortest angular turn)","T":102.94},{"t":"turn","pts":[[7.5,1.5,270],[7.5,1.5,180]],"s":3.42,"leg":"route to (0, 0)","deg":-90,"T":106.35},{"t":"move","pts":[[7.5,1.5,180],[7.5,0,180]],"s":4.03,"leg":"route to (0, 0)","T":110.38},{"t":"msg","text":"PLOW TURN RIGHT -> heading 270","T":110.38},{"t":"square","at":[7.5,0,180],"T":110.38},{"t":"msg","text":"  SQUARE: squared on gridline 0.0","T":110.38},{"t":"move","pts":[[7.5,0,180],[7.5,0.164,180]],"s":1.48,"leg":"route to (0, 0)","T":111.86},{"t":"arc","pts":[[7.5,0.164,180],[7.499,0.1283,183.12],[7.4961,0.0926,186.25],[7.4912,0.0572,189.38],[7.4844,0.022,192.5],[7.4758,-0.0127,195.62],[7.4652,-0.0469,198.75],[7.4528,-0.0804,201.88],[7.4385,-0.1133,205],[7.4225,-0.1453,208.12],[7.4048,-0.1764,211.25],[7.3854,-0.2064,214.38],[7.3644,-0.2354,217.5],[7.3419,-0.2632,220.62],[7.3178,-0.2897,223.75],[7.2924,-0.3149,226.88],[7.2656,-0.3386,230]],"s":3.65,"leg":"route to (0, 0)","r":0.6562,"dir":1,"T":115.5},{"t":"arc","pts":[[7.2656,-0.3386,230],[7.2451,-0.3549,233],[7.2238,-0.3701,236],[7.2017,-0.3842,239],[7.179,-0.3971,242],[7.1555,-0.4087,245],[7.1315,-0.4192,248],[7.107,-0.4283,251],[7.082,-0.4362,254],[7.0567,-0.4428,257],[7.031,-0.448,260]],"s":1.92,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":117.42},{"t":"msg","text":"  finishing arc: radius 104.3 cm over 10 deg (1.6 cm to the centreline)","T":117.42},{"t":"arc","pts":[[7.031,-0.448,260],[6.8834,-0.4707,262.5],[6.735,-0.487,265],[6.5859,-0.4967,267.5],[6.4366,-0.5,270]],"s":2.97,"leg":"route to (0, 0)","r":3.4232,"dir":1,"T":120.39},{"t":"msg","text":"Safe X leg: x -> 15.24 cm","T":120.39},{"t":"move","pts":[[6.4366,-0.5,270],[0.5,-0.5,270]],"s":16.07,"leg":"route to (0, 0)","T":136.46},{"t":"msg","text":"ARC onto (0.0, 0.0) (no spin next to the wall)","T":136.46},{"t":"msg","text":"ARC RIGHT -> heading 0","T":136.46},{"t":"arc","pts":[[0.5,-0.5,270],[0.4738,-0.4993,273],[0.4477,-0.4973,276],[0.4218,-0.4938,279],[0.396,-0.4891,282],[0.3706,-0.483,285],[0.3455,-0.4755,288],[0.3208,-0.4668,291],[0.2966,-0.4568,294],[0.273,-0.4455,297],[0.25,-0.433,300],[0.2277,-0.4193,303],[0.2061,-0.4045,306],[0.1853,-0.3886,309],[0.1654,-0.3716,312],[0.1464,-0.3536,315],[0.1284,-0.3346,318],[0.1114,-0.3147,321],[0.0955,-0.2939,324],[0.0807,-0.2723,327],[0.067,-0.25,330],[0.0545,-0.227,333],[0.0432,-0.2034,336],[0.0332,-0.1792,339],[0.0245,-0.1545,342],[0.017,-0.1294,345],[0.0109,-0.104,348],[0.0062,-0.0782,351],[0.0027,-0.0523,354],[0.0007,-0.0262,357],[0,0,0]],"s":4.49,"leg":"route to (0, 0)","r":0.5,"dir":1,"T":140.95},{"t":"square","at":[0,0,0],"T":140.95},{"t":"msg","text":"  SQUARE: squared on gridline 0","T":140.95},{"t":"msg","text":"Home: (-0.0, -0.0) cm facing 0.0 deg","T":140.95},{"t":"msg","text":"Phase 2 time: 140.9 s  (OVER THE 2-MINUTE LIMIT)","T":140.95},{"t":"phase","n":3,"T":140.95}]}]}</script>
+<script>
+{
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (id) => document.getElementById(id);
+const canvas = $("board"), ctx = canvas.getContext("2d");
+const BOARD = { x0: -1, x1: 8, y0: -1, y1: 4 }, MARGIN = 0.95;
+// Replay time (robot seconds at 1x) for things that take no robot time but should be seen.
+const VIS = { touch: 0.4, us: 0.6, square: 0.15, phaseStart: 1.0, pause: 1.8, done: 0.6 };
+const FLASH_MS = 900;
+
+let DATA = null, sc = null, S = null, C = {};
+let speed = 4, playing = !reduceMotion, last = 0, wall = 0;
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  C.mono = cs.getPropertyValue("--font-mono").trim();
+  for (const k of ["bg","surface","ink","muted","line","accent","p2","warn","crit","tile","tape","box","box-hi","wall","robot","robot-hi","snow","snow-edge","drop","sq"])
+    C[k] = cs.getPropertyValue("--" + k).trim();
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const angleDelta = (a, b) => ((b - a + 540) % 360) - 180;
+const cm = (v) => v / DATA.tile_cm;            // cm -> tiles
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+/* ---------- scenario setup ---------- */
+function prepare(s) {
+  // Robot clock at the start and end of every event, and how long the replay shows it.
+  let prev = 0;
+  for (const e of s.events) {
+    if (e.t === "phase") {
+      if (e.n === 2) prev = 0;
+      e._T0 = e._T1 = prev;
+      e._D = e.n === 0 ? VIS.pause : e.n === 3 ? VIS.done : VIS.phaseStart;
+      continue;
+    }
+    e._T0 = prev;
+    e._T1 = Math.max(prev, e.T ?? prev);
+    e._D = Math.max(e._T1 - e._T0, VIS[e.t] || 0);
+    prev = e._T1;
+  }
+  s.boxSet = new Set(s.boxes.map(b => b.join(",")));
+  s.prepared = true;
+}
+
+function streetCells(path) {
+  const cells = new Map();
+  for (let i = 0; i < path.length - 1; i++) {
+    const [ax, ay] = path[i], [bx, by] = path[i + 1];
+    const steps = Math.round((Math.abs(bx - ax) + Math.abs(by - ay)) * 20);
+    for (let k = 1; k < steps; k++) {
+      const c = [Math.floor(ax + (bx - ax) * k / steps), Math.floor(ay + (by - ay) * k / steps)];
+      cells.set(c.join(","), c);
+    }
+  }
+  return [...cells.values()];
+}
+
+function makeSnow() {
+  const r = rng(11 + sc.expect.path.length * 17), snow = [];
+  for (const [cx, cy] of streetCells(sc.expect.path)) {
+    const n = 3 + Math.floor(r() * 2);
+    for (let i = 0; i < n; i++) snow.push({ x: cx + 0.18 + r() * 0.64, y: cy + 0.18 + r() * 0.64, state: 0 });
+  }
+  return snow;
+}
+
+function freshState() {
+  return { i: 0, f: 0, pose: [0, 0, 0], phase: 1, trails: [], marks: [], us: null, usWall: -1e9,
+           touchWall: -1e9, touchAt: null, squares: [], conveyor: false, snow: [], carried: 0, delivered: 0,
+           contacts: [], clock: { 1: 0, 2: 0 }, logLines: [], logDirty: true, showMap: false, done: false };
+}
+
+function loadScenario(k) {
+  sc = DATA.scenarios[k];
+  if (!sc.prepared) prepare(sc);
+  S = freshState();
+  $("scrub").max = sc.events.length;
+  renderResults();
+  if (reduceMotion) seek(sc.events.length);
+  else syncUI(true);
+}
+
+/* ---------- poses along a motion ---------- */
+function poseAt(e, f) {
+  const p = e.pts;
+  if (e.t === "turn") {
+    const deg = e.deg ?? angleDelta(p[0][2], p[1][2]);
+    return [p[0][0], p[0][1], p[0][2] + deg * f];
+  }
+  if (p.length === 2) {
+    const [a, b] = p;
+    const dh = e.t === "move" ? 0 : angleDelta(a[2], b[2]);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + dh * f];
+  }
+  const k = f * (p.length - 1), i = Math.min(p.length - 2, Math.floor(k)), u = k - i;
+  const a = p[i], b = p[i + 1];
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + angleDelta(a[2], b[2]) * u];
+}
+const isMotion = (e) => e.t === "move" || e.t === "arc" || e.t === "turn";
+const motionFrac = (e, f) => Math.min(1, (f) / Math.max(1e-6, e.s || e._D));
+
+/* Snow under the plow (Phase 2, conveyor on). */
+function pickAt(p) {
+  if (!S.conveyor || S.phase !== 2) return;
+  const r = (p[2] * Math.PI) / 180, fx = Math.sin(r), fy = Math.cos(r);
+  const reach = cm(DATA.plow.front + 1.5), back = cm(-2), half = cm(DATA.plow.width / 2);
+  for (const s of S.snow) {
+    if (s.state !== 0) continue;
+    const dx = s.x - p[0], dy = s.y - p[1];
+    const along = dx * fx + dy * fy, lat = dx * fy - dy * fx;
+    if (along <= reach && along >= back && Math.abs(lat) <= half) { s.state = 1; S.carried++; }
+  }
+}
+function sweep(e, upTo) {
+  const n = Math.max(2, Math.ceil(e.pts.length * 2 + (e.s || 1) * 6));
+  for (let k = 0; k <= n; k++) pickAt(poseAt(e, (k / n) * upTo));
+}
+
+/* ---------- applying events ---------- */
+function phaseOf() { return S.phase === 2 ? 2 : 1; }
+
+function finish(e, live) {
+  const P = phaseOf();
+  if (e.t !== "phase") S.clock[P] = e._T1;
+  switch (e.t) {
+    case "move": case "arc": case "turn": {
+      S.pose = e.pts[e.pts.length - 1].slice();
+      if (e.t === "turn") S.pose = poseAt(e, 1);
+      if (e.t !== "turn") S.trails.push({ pts: e.pts, phase: P });
+      sweep(e, 1);
+      break;
+    }
+    case "square": S.squares.push({ at: e.at, wall: live ? wall : -1e9 }); if (S.squares.length > 40) S.squares.shift(); break;
+    case "touch": S.touchAt = e.at; S.touchWall = live ? wall : -1e9; break;
+    case "us": S.us = e; S.usWall = live ? wall : -1e9; break;
+    case "msg": addLog(e.text); break;
+    case "conveyor": S.conveyor = e.on; break;
+    case "dump":
+      S.delivered += S.carried; S.carried = 0;
+      for (const p of S.snow) if (p.state === 1) p.state = 2;
+      break;
+    case "phase":
+      S.phase = e.n;
+      if (e.n === 0) { S.showMap = true; S.snow = makeSnow(); addLog("— Phase 1 done: snow added, plow attached, robot back on the origin —"); }
+      if (e.n === 2) { S.pose = [0, 0, 0]; addLog("— Enter pressed: Phase 2 starts —"); }
+      if (e.n === 3) S.done = true;
+      break;
+  }
+  for (const c of e.contacts || []) S.contacts.push({ ...c, phase: P, leg: e.leg });
+}
+
+function addLog(text) {
+  S.logLines.push(text);
+  if (S.logLines.length > 120) S.logLines.shift();
+  S.logDirty = true;
+  const m = text.match(/(TURN (?:LEFT|RIGHT)|END OF STREET) at \((-?[\d.]+), (-?[\d.]+)\)/);
+  if (m && S.phase === 1) S.marks.push({ end: m[1] === "END OF STREET", x: +m[2], y: +m[3] });
+}
+
+function advance(sec) {
+  const ev = sc.events;
+  while (sec > 0 && S.i < ev.length) {
+    const e = ev[S.i], need = e._D - S.f;
+    if (sec >= need) { sec -= need; S.f = 0; finish(e, true); S.i++; }
+    else { S.f += sec; sec = 0; }
+  }
+  if (S.i >= ev.length) playing = false;
+}
+
+function seek(target) {
+  S = freshState();
+  const ev = sc.events;
+  while (S.i < target && S.i < ev.length) { finish(ev[S.i], false); S.i++; }
+  if (S.i >= ev.length) playing = false;
+  syncUI(true);
+}
+
+function current() {
+  const e = sc.events[S.i];
+  if (!e || S.f === 0 || !isMotion(e)) return { pose: S.pose, e, f: 0 };
+  const f = motionFrac(e, S.f);
+  return { pose: poseAt(e, f), e, f };
+}
+
+/* ---------- drawing ---------- */
+let T = 50, W = 0, H = 0;
+function resize() {
+  const w = canvas.parentElement.clientWidth || 600;
+  T = w / (BOARD.x1 - BOARD.x0 + 2 * MARGIN);
+  W = w; H = T * (BOARD.y1 - BOARD.y0 + 2 * MARGIN);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const X = (x) => (x - BOARD.x0 + MARGIN) * T;
+const Y = (y) => (BOARD.y1 - y + MARGIN) * T;
+
+function dropRect() {
+  const [a, b] = [sc.d1, sc.d2];
+  if (a[1] === b[1]) {
+    const lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]), out = a[1] === BOARD.y0 ? -0.8 : 0.8;
+    return { x: lo, y: a[1], w: hi - lo, h: out, horiz: true };
+  }
+  const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]), out = a[0] === BOARD.x0 ? -0.8 : 0.8;
+  return { x: a[0], y: lo, w: out, h: hi - lo, horiz: false };
+}
+
+function dot(x, y, r, fill, stroke) {
+  ctx.beginPath(); ctx.arc(X(x), Y(y), r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, T * 0.025); ctx.stroke(); }
+}
+function label(p, text) {
+  dot(p[0], p[1], T * 0.08, C.crit, null);
+  ctx.fillStyle = C.crit; ctx.font = `600 ${Math.max(10, T * 0.2)}px ${C.mono}`;
+  ctx.fillText(text, X(p[0]) + T * 0.24, Y(p[1]) - T * 0.2);
+}
+function polyline(pts, upTo) {
+  ctx.beginPath();
+  const n = pts.length - 1;
+  if (upTo >= 1 || n < 1) { pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); }
+  else {
+    const k = upTo * n, j = Math.floor(k);
+    for (let i = 0; i <= j; i++) i ? ctx.lineTo(X(pts[i][0]), Y(pts[i][1])) : ctx.moveTo(X(pts[i][0]), Y(pts[i][1]));
+    if (j < n) { const a = pts[j], b = pts[j + 1], u = k - j; ctx.lineTo(X(a[0] + (b[0] - a[0]) * u), Y(a[1] + (b[1] - a[1]) * u)); }
+  }
+  ctx.stroke();
+}
+
+/* Gridline under the colour sensors, lit up after a square-up. */
+function drawSquareFlash(sq, alpha) {
+  const [x, y, h] = sq.at, r = (h * Math.PI) / 180, fx = Math.sin(r), fy = Math.cos(r);
+  const sx = x - fx * cm(DATA.sensor_behind_cm), sy = y - fy * cm(DATA.sensor_behind_cm);
+  const alongX = Math.abs(fx) > 0.5, half = cm(DATA.sensor_spacing_cm / 2 + 4);
+  ctx.globalAlpha = alpha; ctx.strokeStyle = C.sq; ctx.lineWidth = Math.max(3, T * 0.09); ctx.lineCap = "round";
+  ctx.beginPath();
+  if (alongX) { const gx = Math.round(sx); ctx.moveTo(X(gx), Y(sy - half)); ctx.lineTo(X(gx), Y(sy + half)); }
+  else { const gy = Math.round(sy); ctx.moveTo(X(sx - half), Y(gy)); ctx.lineTo(X(sx + half), Y(gy)); }
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
+  if (!sc) return;
+  const d = dropRect();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  // drop-off outside the board
+  ctx.fillStyle = C.drop;
+  ctx.fillRect(Math.min(X(d.x), X(d.x + d.w)), Math.min(Y(d.y), Y(d.y + d.h)), Math.abs(d.w) * T, Math.abs(d.h) * T);
+  ctx.fillStyle = C.muted; ctx.font = `600 ${Math.max(10, T * 0.2)}px ${C.mono}`;
+  ctx.fillText("DROP-OFF", X(d.x + d.w / 2), Y(d.y + d.h / 2));
+
+  // tiles + tape
+  ctx.fillStyle = C.tile;
+  ctx.fillRect(X(BOARD.x0), Y(BOARD.y1), (BOARD.x1 - BOARD.x0) * T, (BOARD.y1 - BOARD.y0) * T);
+  ctx.strokeStyle = C.tape; ctx.lineWidth = Math.max(1, T * 0.035);
+  ctx.beginPath();
+  for (let x = BOARD.x0 + 1; x < BOARD.x1; x++) { ctx.moveTo(X(x), Y(BOARD.y0)); ctx.lineTo(X(x), Y(BOARD.y1)); }
+  for (let y = BOARD.y0 + 1; y < BOARD.y1; y++) { ctx.moveTo(X(BOARD.x0), Y(y)); ctx.lineTo(X(BOARD.x1), Y(y)); }
+  ctx.stroke();
+
+  // axis numbers
+  ctx.fillStyle = C.muted; ctx.font = `${Math.max(10, T * 0.2)}px ${C.mono}`;
+  for (let x = BOARD.x0; x <= BOARD.x1; x++) ctx.fillText(String(x), X(x), Y(BOARD.y0) + T * 0.32 + (d.horiz && d.y === BOARD.y0 && x >= d.x && x <= d.x + d.w ? T * 0.55 : 0));
+  ctx.textAlign = "right";
+  for (let y = BOARD.y0; y <= BOARD.y1; y++) ctx.fillText(String(y), X(BOARD.x0) - T * 0.18 - (!d.horiz && d.x === BOARD.x0 && y >= d.y && y <= d.y + d.h ? T * 0.85 : 0), Y(y));
+  ctx.textAlign = "center";
+
+  // boxes
+  const hitBoxes = new Map();
+  for (const c of S.contacts) { const m = c.what.match(/box \((-?\d+), (-?\d+)\)/); if (m) hitBoxes.set(m[1] + "," + m[2], c.phase); }
+  for (const b of sc.boxes) {
+    const x = X(b[0]) + T * 0.04, y = Y(b[1] + 1) + T * 0.04, s = T * 0.92;
+    ctx.fillStyle = C.box; ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = C["box-hi"]; ctx.fillRect(x, y + s * 0.44, s, s * 0.12);
+    const hit = hitBoxes.get(b.join(","));
+    if (hit) { ctx.strokeStyle = hit === 2 ? C.crit : C.warn; ctx.lineWidth = Math.max(2, T * 0.07); ctx.strokeRect(x + 1, y + 1, s - 2, s - 2); }
+  }
+
+  // board walls, open at the drop-off
+  ctx.strokeStyle = C.wall; ctx.lineWidth = Math.max(3, T * 0.1); ctx.lineCap = "butt";
+  const edge = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); ctx.stroke(); };
+  for (const [v, horiz] of [[BOARD.y0, true], [BOARD.y1, true], [BOARD.x0, false], [BOARD.x1, false]]) {
+    const isDrop = horiz ? (d.horiz && d.y === v) : (!d.horiz && d.x === v);
+    if (horiz) { if (isDrop) { edge(BOARD.x0, v, d.x, v); edge(d.x + d.w, v, BOARD.x1, v); } else edge(BOARD.x0, v, BOARD.x1, v); }
+    else { if (isDrop) { edge(v, BOARD.y0, v, d.y); edge(v, d.y + d.h, v, BOARD.y1); } else edge(v, BOARD.y0, v, BOARD.y1); }
+  }
+
+  // snow on the street
+  for (const p of S.snow) if (p.state === 0) dot(p.x, p.y, T * 0.075, C.snow, C["snow-edge"]);
+
+  // stored map (after Phase 1)
+  if (S.showMap) {
+    const pts = sc.street.path;
+    ctx.setLineDash([T * 0.12, T * 0.1]); ctx.strokeStyle = C.ink; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(1.5, T * 0.04);
+    polyline(pts, 1);
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    pts.forEach((p, i) => {
+      dot(p[0], p[1], T * 0.16, C.surface, C.ink);
+      ctx.fillStyle = C.ink; ctx.font = `600 ${Math.max(10, T * 0.18)}px ${C.mono}`;
+      ctx.fillText(String(i), X(p[0]), Y(p[1]) + 0.5);
+    });
+    const end = pts[pts.length - 1], want = sc.expect.path[sc.expect.path.length - 1];
+    if (end[0] !== want[0] || end[1] !== want[1]) {
+      ctx.strokeStyle = C.crit; ctx.lineWidth = Math.max(2, T * 0.05);
+      ctx.beginPath(); ctx.arc(X(want[0]), Y(want[1]), T * 0.22, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = C.crit; ctx.font = `600 ${Math.max(10, T * 0.17)}px ${C.mono}`;
+      ctx.fillText("real end", X(want[0]), Y(want[1]) - T * 0.36);
+    }
+  }
+
+  // trails
+  const trailStyle = (ph) => { ctx.strokeStyle = ph === 2 ? C.p2 : C.accent; ctx.lineWidth = Math.max(2, T * 0.06); ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+  for (const t of S.trails) { trailStyle(t.phase); polyline(t.pts, 1); }
+  const cur = current(), e = cur.e;
+  if (e && (e.t === "move" || e.t === "arc") && S.f > 0) { trailStyle(phaseOf()); polyline(e.pts, cur.f); }
+
+  // turn / end marks while mapping
+  if (!S.showMap) for (const m of S.marks) {
+    ctx.fillStyle = m.end ? C.p2 : C.accent;
+    const s = T * 0.13; ctx.save(); ctx.translate(X(m.x), Y(m.y)); ctx.rotate(Math.PI / 4); ctx.fillRect(-s, -s, 2 * s, 2 * s); ctx.restore();
+  }
+
+  // square-up flashes
+  for (const sq of S.squares) { const age = wall - sq.wall; if (age < FLASH_MS) drawSquareFlash(sq, 1 - age / FLASH_MS); }
+
+  // S1, S2, D1, D2, origin
+  label(sc.s1, "S1"); label(sc.s2, "S2"); label(sc.d1, "D1"); label(sc.d2, "D2");
+  dot(0, 0, T * 0.07, C.ink, null);
+
+  // contacts
+  for (const c of S.contacts) {
+    const s = T * 0.09; ctx.strokeStyle = c.phase === 2 ? C.crit : C.warn; ctx.lineWidth = Math.max(2, T * 0.05);
+    ctx.beginPath(); ctx.moveTo(X(c.x) - s, Y(c.y) - s); ctx.lineTo(X(c.x) + s, Y(c.y) + s); ctx.moveTo(X(c.x) + s, Y(c.y) - s); ctx.lineTo(X(c.x) - s, Y(c.y) + s); ctx.stroke();
+  }
+
+  // left ultrasonic beam
+  const usLive = S.us && ((e && e.t === "us" && S.f > 0) || wall - S.usWall < 700);
+  if (usLive) {
+    const u = S.us, [x, y, h] = u.at, r = (h * Math.PI) / 180;
+    const fx = Math.sin(r), fy = Math.cos(r), lx = -fy, ly = fx;
+    const ox = x + fx * cm(DATA.us_forward_cm) + lx * cm(DATA.us_left_cm), oy = y + fy * cm(DATA.us_forward_cm) + ly * cm(DATA.us_left_cm);
+    const dist = u.d == null ? 3 : cm(u.d);
+    ctx.strokeStyle = u.open ? C.muted : C.warn; ctx.lineWidth = Math.max(2, T * 0.06);
+    ctx.setLineDash([T * 0.08, T * 0.06]);
+    ctx.beginPath(); ctx.moveTo(X(ox), Y(oy)); ctx.lineTo(X(ox + lx * dist), Y(oy + ly * dist)); ctx.stroke();
+    ctx.setLineDash([]);
+    if (u.d != null) dot(ox + lx * dist, oy + ly * dist, T * 0.08, u.open ? C.muted : C.warn, null);
+  }
+
+  if (S.conveyor && e && (e.t === "move" || e.t === "arc") && S.f > 0) pickAt(cur.pose);
+  drawRobot(cur.pose, e);
+
+  // dump: pom-poms sliding out of the container
+  if (e && e.t === "dump" && S.f > 0) {
+    const f = S.f / e._D, [px, py, ph] = cur.pose, r = (ph * Math.PI) / 180;
+    for (let k = 0; k < Math.min(14, S.carried); k++) {
+      const g = Math.min(1, Math.max(0, f * 1.6 - k * 0.05)), back = cm(DATA.body.rear) + g * 0.45;
+      dot(px - Math.sin(r) * back + (k % 3 - 1) * 0.1 * Math.cos(r), py - Math.cos(r) * back - (k % 3 - 1) * 0.1 * Math.sin(r), T * 0.07, C.snow, C["snow-edge"]);
+    }
+  }
+  if (S.delivered) for (let k = 0; k < Math.min(S.delivered, 30); k++) {
+    const px = d.x + d.w * (0.12 + 0.76 * ((k * 37) % 11) / 11), py = d.y + d.h * (0.2 + 0.6 * ((k * 53) % 7) / 7);
+    dot(px, py, T * 0.065, C.snow, C["snow-edge"]);
+  }
+}
+
+/* Robot drawn to the simulator's footprint (cm around the axle). */
+function drawRobot(p, e) {
+  const k = T / DATA.tile_cm, B = DATA.body, PL = DATA.plow;
+  const R = (f0, f1, l0, l1) => ctx.fillRect(-l1 * k, -f1 * k, (l1 - l0) * k, (f1 - f0) * k);   // forward f, left l
+  const strokeR = (f0, f1, l0, l1) => ctx.strokeRect(-l1 * k, -f1 * k, (l1 - l0) * k, (f1 - f0) * k);
+  const dumping = e && e.t === "dump" && S.f > 0 ? Math.sin(Math.min(1, S.f / e._D) * Math.PI) : 0;
+  ctx.save();
+  ctx.translate(X(p[0]), Y(p[1]));
+  ctx.rotate((p[2] * Math.PI) / 180);       // heading clockwise from +y; canvas up = forward
+  const hw = B.width / 2;
+  // body
+  ctx.globalAlpha = 0.9; ctx.fillStyle = C.robot; R(-B.rear + 9, B.front - 0.5, -hw, hw); ctx.globalAlpha = 1;
+  // container at the back (tilts open while dumping)
+  ctx.fillStyle = C.surface; ctx.strokeStyle = C.robot; ctx.lineWidth = Math.max(1.5, T * 0.035);
+  R(-B.rear - dumping * 3, -B.rear + 9, -hw + 1, hw - 1); strokeR(-B.rear - dumping * 3, -B.rear + 9, -hw + 1, hw - 1);
+  ctx.fillStyle = C["snow-edge"];
+  for (let i = 0; i < Math.min(S.carried, 12); i++) {
+    ctx.beginPath(); ctx.arc(-(-hw + 3.5 + (i % 4) * ((B.width - 7) / 3)) * k, (B.rear - 2 - Math.floor(i / 4) * 2.4) * k, 1.1 * k, 0, 7); ctx.fill();
+  }
+  // wheels + rear ball
+  ctx.fillStyle = C.ink;
+  const wo = DATA.wheel_half_cm;
+  R(-2.03, 2.03, wo - 2.4, wo); R(-2.03, 2.03, -wo, -wo + 2.4);
+  ctx.beginPath(); ctx.arc(0, DATA.ball_behind_cm * k, 1.1 * k, 0, 7); ctx.fill();
+  // colour sensors
+  ctx.fillStyle = C.sq;
+  for (const s of [1, -1]) { ctx.beginPath(); ctx.arc(-s * DATA.sensor_spacing_cm / 2 * k, DATA.sensor_behind_cm * k, 1.1 * k, 0, 7); ctx.fill(); }
+  // left ultrasonic
+  ctx.fillStyle = C["robot-hi"]; R(DATA.us_forward_cm - 2, DATA.us_forward_cm + 2, DATA.us_left_cm - 1, DATA.us_left_cm + 1.2);
+  // front: touch bumper (Phase 1) or plow (Phase 2)
+  if (S.phase === 2) {
+    ctx.fillStyle = S.conveyor ? C["robot-hi"] : C.muted;
+    ctx.beginPath();
+    ctx.moveTo(-(PL.width / 2) * k, -(B.front - 0.5) * k); ctx.lineTo((PL.width / 2) * k, -(B.front - 0.5) * k);
+    ctx.lineTo((PL.width / 2) * k, -PL.front * k); ctx.lineTo(-(PL.width / 2) * k, -PL.front * k); ctx.closePath(); ctx.fill();
+    if (S.conveyor) {
+      ctx.fillStyle = C.robot; const off = (performance.now() / 40) % 4;
+      for (let x = -PL.width / 2 + off; x < PL.width / 2; x += 4) R(B.front - 0.3, PL.front - 0.6, -x - 0.6, -x);
+    }
+  } else {
+    const pressed = (e && e.t === "touch" && S.f > 0) || wall - S.touchWall < 600;
+    ctx.fillStyle = pressed ? C.crit : C["robot-hi"]; R(B.front - 1.4, B.front, -3.5, 3.5);
+  }
+  // axle mark
+  ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(0, 0, 0.9 * k, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- panel ---------- */
+const PHASES = { 1: "Phase 1 · Mapping", 0: "Between phases · snow and plow on", 2: "Phase 2 · Snow removal", 3: "Done · back at the origin" };
+let lastPhase = null;
+function syncUI(force) {
+  if (!sc) return;
+  const cur = current(), p = cur.pose, e = cur.e;
+  if (S.phase !== lastPhase || force) { $("phase").textContent = PHASES[S.phase]; $("phase").dataset.phase = S.phase; lastPhase = S.phase; }
+  $("rPos").textContent = `(${p[0].toFixed(2)}, ${p[1].toFixed(2)})`;
+  $("rHead").textContent = `${Math.round(((p[2] % 360) + 360) % 360)}°`;
+  const pressed = S.phase === 1 && ((e && e.t === "touch" && S.f > 0) || wall - S.touchWall < 600);
+  $("rTouch").innerHTML = S.phase === 2 ? '<span class="cold">plow on</span>' : pressed ? '<span class="bad">pressed</span>' : "–";
+  if (S.us) {
+    const d = S.us.d == null ? "nothing" : `${S.us.d.toFixed(1)} cm`;
+    $("rUs").innerHTML = `<span class="${S.us.open ? "cold" : "hot"}">${esc(d)} · ${S.us.open ? "left open" : "box on the left"}</span>`;
+  } else $("rUs").textContent = "–";
+  $("rConv").textContent = S.conveyor ? "running" : "off";
+  $("rSnow").textContent = S.snow.length ? `${S.carried} carried · ${S.delivered} dropped / ${S.snow.length}` : "added after Phase 1";
+  const c1 = S.contacts.filter(c => c.phase === 1).length, c2 = S.contacts.length - c1;
+  $("rHits").innerHTML = !S.contacts.length ? "none" : `<span class="${c2 ? "bad" : "hot"}">${c1 ? c1 + " in Phase 1" : ""}${c1 && c2 ? " · " : ""}${c2 ? c2 + " in Phase 2" : ""}</span>`;
+  // clock: interpolate inside the current event
+  const clock = { ...S.clock };
+  if (e && e.t !== "phase" && S.f > 0) clock[phaseOf()] = e._T0 + (e._T1 - e._T0) * Math.min(1, S.f / e._D);
+  for (const k of [1, 2]) {
+    const t = clock[k], bar = $("t" + k + "bar");
+    $("t" + k).textContent = `${Math.round(t)} s`;
+    bar.style.width = Math.min(100, (t / 120) * 100) + "%";
+    bar.classList.toggle("over", t > 120);
+  }
+  if (S.logDirty || force) {
+    const log = $("log");
+    log.innerHTML = S.logLines.map(l => {
+      const cls = /END OF STREET|Home:/.test(l) ? "end" : /WARNING|OVER THE|not believable|did not/.test(l) ? "warn"
+        : /TURN|PLOW|PHASE|DUMP|Drop-off|Enter pressed|Phase 1 done|Returning|TOUCH|END RULE/.test(l) ? "key" : "";
+      return `<div class="${cls}">${esc(l)}</div>`;
+    }).join("");
+    log.scrollTop = log.scrollHeight;
+    S.logDirty = false;
+  }
+  $("scrub").value = S.i;
+  $("scrubLabel").textContent = `${S.i} / ${sc.events.length}`;
+  $("play").textContent = playing ? "Pause" : (S.i >= sc.events.length ? "Replay" : "Play");
+}
+
+const SHORT = {
+  "Street map is correct (turn points and end)": ["Map correct", "Map wrong"],
+  "Exit tile is correct": ["Exit tile correct", "Exit tile wrong"],
+  "Phase 1: wheels stay on the board": ["Wheels on the board", "Wheel off the board"],
+  "Back at the origin after Phase 1": ["Home after Phase 1", "Not home after Phase 1"],
+  "Phase 2: never touches a box": ["No box touched in Phase 2", "Box touched in Phase 2"],
+  "Phase 2: dumped at the drop-off": ["Dumped at the drop-off", "No dump"],
+  "Back at the origin after Phase 2": ["Home after Phase 2", "Not home after Phase 2"],
+};
+function renderResults() {
+  const chips = sc.checks.map(c => [c.ok ? "pass" : "fail", (SHORT[c.name] || [c.name, "FAIL: " + c.name])[c.ok ? 0 : 1]]);
+  const t1 = sc.times["1"], t2 = sc.times["2"];
+  chips.push([t1 <= 120 && t2 <= 120 ? "pass" : "fail", `About ${Math.round(t1)} s / ${Math.round(t2)} s`]);
+  let phase = 1, c1 = 0;
+  for (const e of sc.events) {
+    if (e.t === "phase") phase = e.n;
+    if (phase === 1) c1 += (e.contacts || []).filter(c => c.what.startsWith("box")).length;
+  }
+  if (c1) chips.push(["note", `Phase 1 route clips ${c1} box${c1 > 1 ? "es" : ""} it hasn't mapped yet`]);
+  const b = DATA.body;
+  chips.push(["note", `Placeholder robot: ${b.front} + ${b.rear} cm long, ${b.width} cm wide`]);
+  $("results").innerHTML = chips.map(([cls, t]) => `<span class="chk ${cls}">${esc(t)}</span>`).join("");
+}
+
+/* ---------- loop + controls ---------- */
+function frame(now) {
+  wall = now;
+  const dt = last ? Math.min(100, now - last) : 0; last = now;
+  if (playing && sc) advance((dt / 1000) * speed);
+  draw(); syncUI(false);
+  requestAnimationFrame(frame);
+}
+
+function start(data) {
+  DATA = data;
+  DATA.scenarios.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; $("scenario").appendChild(o); });
+  $("scenario").addEventListener("change", (ev) => { playing = !reduceMotion; loadScenario(+ev.target.value); });
+  $("play").addEventListener("click", () => {
+    if (S.i >= sc.events.length) { seek(0); playing = true; } else playing = !playing;
+    syncUI(true);
+  });
+  $("step").addEventListener("click", () => {
+    playing = false;
+    const ev = sc.events;
+    // finish the current action, then run on through zero-time ones (log lines)
+    if (S.i < ev.length) { finish(ev[S.i], true); S.i++; S.f = 0; }
+    while (S.i < ev.length && ev[S.i].t === "msg") { finish(ev[S.i], true); S.i++; }
+    syncUI(true);
+  });
+  $("restart").addEventListener("click", () => { seek(0); playing = true; syncUI(true); });
+  $("scrub").addEventListener("input", (ev) => { playing = false; seek(+ev.target.value); });
+  document.querySelectorAll(".speed button").forEach(b => b.addEventListener("click", () => {
+    speed = +b.dataset.speed;
+    document.querySelectorAll(".speed button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  }));
+  document.addEventListener("keydown", (ev) => {
+    if (ev.code === "Space" && !/SELECT|INPUT|BUTTON/.test(document.activeElement.tagName)) { ev.preventDefault(); $("play").click(); }
+  });
+  resize();
+  loadScenario(0);
+}
+
+readColors();
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColors);
+const themeWatch = new MutationObserver(readColors);
+themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+window.addEventListener("resize", () => { resize(); draw(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw());
+resize();
+requestAnimationFrame(frame);
+
+const inline = document.getElementById("traces");
+(inline ? Promise.resolve(JSON.parse(inline.textContent)) : fetch("traces.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
+  .then(start)
+  .catch(err => { $("log").innerHTML = `<div class="warn">Could not load traces.json (${esc(err.message)}). Run python3 simulation/export_traces.py, then serve the web folder.</div>`; });
+}
+</script>
+<script>
+(() => {
+  // Measure the replay card itself: the page's scroll height never drops below the frame's height.
+  const card = document.querySelector(".sim");
+  const send = () => parent.postMessage({ type: "robot-sim:height", height: Math.ceil(card.getBoundingClientRect().height) + 2 }, "*");
+  new ResizeObserver(send).observe(card);
+  addEventListener("load", send);
+  // The parent page may start listening after the first report: it asks again.
+  addEventListener("message", (e) => { if (e.source === parent && e.data && e.data.type === "robot-sim:measure") send(); });
+})();
+</script>
+</body>
+</html>

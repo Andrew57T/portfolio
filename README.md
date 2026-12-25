@@ -18,6 +18,18 @@ npm run build    # production build; also checks types
 npm run lint
 ```
 
+## Robot simulator replay
+
+The robot page embeds `public/robot-sim/index.html`, built from the simulator's replay page.
+After re-recording the runs (`python3 simulation/export_traces.py` in the robot code folder):
+
+```bash
+node scripts/sync-robot-sim.mjs          # only test streets that pass every check
+node scripts/sync-robot-sim.mjs --all    # every test street
+```
+
+By default it reads `../211 final project code - v26/simulation/web`; pass another path as the first argument.
+
 ## Files
 
 - `public/Andrew_Tomajian_CV.pdf`: the downloadable CV (replace it to update)

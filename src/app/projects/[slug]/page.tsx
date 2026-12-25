@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProject, projects } from "@/content/projects";
 import { Chip } from "@/components/Section";
-import { StreetMapDiagram } from "@/components/StreetMapDiagram";
+import { RobotSimEmbed } from "@/components/RobotSimEmbed";
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -107,9 +107,20 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[slug
         </ul>
       </section>
 
-      {p.showStreetMap && (
-        <section className="mt-12" aria-label="Street map">
-          <StreetMapDiagram />
+      {p.simulator && (
+        <section className="mt-14" aria-labelledby="sim-title">
+          <h2 id="sim-title" className="text-xl font-semibold tracking-tight">
+            {p.simulator.title}
+          </h2>
+          <div className="mt-3 space-y-3 text-pretty text-muted">
+            {p.simulator.body.map((b) => (
+              <p key={b}>{b}</p>
+            ))}
+          </div>
+          {/* Wider than the text column so the board and its side panel fit side by side. */}
+          <div className="relative left-1/2 mt-6 w-screen max-w-6xl -translate-x-1/2 px-5 sm:px-8">
+            <RobotSimEmbed />
+          </div>
         </section>
       )}
 

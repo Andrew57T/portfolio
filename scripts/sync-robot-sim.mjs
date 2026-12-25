@@ -1,19 +1,20 @@
 // Builds public/robot-sim/index.html from the robot simulator's replay page.
 //
-//   node scripts/sync-robot-sim.mjs [path/to/simulation/web] [--all]
+//   node scripts/sync-robot-sim.mjs [path/to/simulation/web] [--street="Straight street"]
 //
 // Source: the simulator's web/index.html and web/traces.json (regenerate those with
 // `python3 simulation/export_traces.py` first). The embed keeps only the replay section,
 // drops external fonts, inlines the traces, matches the portfolio's colours, and reports
-// its height to the parent page. By default only test streets that pass every check are
-// included; --all keeps them all.
+// its height to the parent page. The portfolio shows ONE run with no street picker: the
+// Figure 1 sample map from the project handout unless --street= names another.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const keepAll = args.includes("--all");
+const streetArg = args.find((a) => a.startsWith("--street="));
+const wanted = streetArg ? streetArg.slice("--street=".length) : "Figure 1";
 const webDir = resolve(
   args.find((a) => !a.startsWith("--")) ?? join(here, "../../211 final project code - v26/simulation/web"),
 );
@@ -22,9 +23,10 @@ const outDir = join(here, "../public/robot-sim");
 const html = readFileSync(join(webDir, "index.html"), "utf8");
 const data = JSON.parse(readFileSync(join(webDir, "traces.json"), "utf8"));
 
-const all = data.scenarios.length;
-if (!keepAll) data.scenarios = data.scenarios.filter((s) => (s.checks ?? []).every((c) => c.ok));
-if (data.scenarios.length === 0) throw new Error("No scenario passes every check; run with --all");
+const names = data.scenarios.map((s) => s.name);
+const pick = data.scenarios.find((s) => s.name.startsWith(wanted));
+if (!pick) throw new Error(`No test street starting with "${wanted}". Streets: ${names.join("; ")}`);
+data.scenarios = [pick];
 
 function between(src, start, end, from = 0) {
   const i = src.indexOf(start, from);
@@ -53,6 +55,8 @@ const overrides = `<style>
   --accent: #7aa7ff; --accent-soft: #1a2640;
 } }
 html, body { background: transparent; padding: 0; }
+/* One run only: no street picker. */
+.controls label[for="scenario"], #scenario { display: none; }
 body { margin: 0; }
 .sim { margin: 0; }
 </style>`;
@@ -91,8 +95,4 @@ ${heightReporter}
 
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "index.html"), out);
-console.log(
-  `Wrote public/robot-sim/index.html: ${data.scenarios.length} of ${all} streets (${data.scenarios
-    .map((s) => s.name)
-    .join("; ")}), ${(out.length / 1024).toFixed(0)} KB`,
-);
+console.log(`Wrote public/robot-sim/index.html: "${pick.name}" only, ${(out.length / 1024).toFixed(0)} KB`);

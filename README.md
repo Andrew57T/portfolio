@@ -20,12 +20,12 @@ npm run lint
 
 ## Robot simulator replay
 
-The robot page embeds `public/robot-sim/index.html`, built from the simulator's replay page.
+The robot page embeds `public/robot-sim/index.html`, built from the simulator's replay page. It shows one run and no street picker.
 After re-recording the runs (`python3 simulation/export_traces.py` in the robot code folder):
 
 ```bash
-node scripts/sync-robot-sim.mjs          # only test streets that pass every check
-node scripts/sync-robot-sim.mjs --all    # every test street
+node scripts/sync-robot-sim.mjs                            # the Figure 1 sample map (default)
+node scripts/sync-robot-sim.mjs --street="Straight street"  # a different single run
 ```
 
 By default it reads `../211 final project code - v26/simulation/web`; pass another path as the first argument.
